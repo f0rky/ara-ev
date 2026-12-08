@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ara EV Planner</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0b4ea2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ara EV">
 <meta name="description" content="EV route planner for Aotearoa New Zealand: NZ vehicles, live EVRoam chargers, elevation and temperature aware charge-stop planning.">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -71,6 +76,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:36px;di
 .hist{list-style:none;margin:0;padding:0}.hist li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.hist span{color:var(--mut);white-space:nowrap}
 .learn{background:var(--blue2);border-radius:10px;padding:10px;font-size:14px;margin-bottom:8px}
 .cost{font-weight:700}
+details.am{margin-top:4px}details.am summary{min-height:30px;font-weight:400}details.am ul{margin:4px 0 0;padding-left:18px;font-size:13px}
 #viewer{display:none}body.view .panel>*:not(#viewer){display:none}body.view #viewer{display:block}
 .toggles{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;margin-top:6px}
 .toggles label{display:flex;align-items:center;gap:6px;margin:0;color:inherit;font-size:14px}
@@ -97,6 +103,10 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:36px;di
       <div class="loc"><label for="from">From</label><div class="locrow"><input id="from" autocomplete="off" placeholder="Town, address or lat,lon"><button id="here" type="button" title="Use my location" aria-label="Use my current location"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg></button></div><div class="sug" id="from-s"></div></div>
       <div class="loc"><label for="via">Via (optional)</label><input id="via" autocomplete="off" placeholder="e.g. Taupō"><div class="sug" id="via-s"></div></div>
       <div class="loc"><label for="to">To</label><input id="to" autocomplete="off" placeholder="Town, address or lat,lon"><div class="sug" id="to-s"></div></div>
+      <div class="row">
+        <div><label for="dep">Leave at</label><input id="dep" type="datetime-local"></div>
+        <div><label for="stopPref">Charge stops</label><select id="stopPref"><option value="toilets">Toilets or café nearby</option><option value="meal">Food at meal times</option><option value="any">Fastest only</option></select></div>
+      </div>
       <div class="chips" id="presets"></div>
       <div class="chips" id="saved"></div>
       <button class="sm" id="saveTrip" type="button" style="margin-top:8px">☆ Save this trip</button>
@@ -122,7 +132,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:36px;di
           <div><label for="dckw">Max DC kW</label><input id="dckw" type="number"></div>
           <div><label for="conn">DC plug</label><select id="conn"><option>CCS2</option><option>CHAdeMO</option></select></div>
           <div><label for="load">Extra load kg</label><input id="load" type="number" value="150"></div>
-          <div><label for="temp">Outside temp °C</label><input id="temp" type="number" placeholder="auto"></div>
+          <div><label for="temp">Outside temp °C</label><input id="temp" type="number" placeholder="forecast"></div>
           <div><label for="spd">Speed vs limit %</label><input id="spd" type="number" value="100"></div>
           <div><label for="corr">Charger search km</label><input id="corr" type="number" value="5"></div>
         </div>
@@ -231,6 +241,7 @@ const CFG={
   evroam:'https://services.arcgis.com/CXBb7LAjgIIdcsPt/ArcGIS/rest/services/EV_Roam_charging_stations/FeatureServer/0/query',
   elev:'https://api.open-meteo.com/v1/elevation',
   wx:'https://api.open-meteo.com/v1/forecast',
+  overpass:'https://overpass-api.de/api/interpreter',
   stopOverheadMin:4
 };
 
@@ -348,19 +359,29 @@ function resample(pts,step){
     if(km>=tot)break;}
   return out;}
 // consumption & energy along samples
+function bearing(a,b){const t=Math.PI/180,y=Math.sin((b.lon-a.lon)*t)*Math.cos(b.lat*t),x=Math.cos(a.lat*t)*Math.sin(b.lat*t)-Math.sin(a.lat*t)*Math.cos(b.lat*t)*Math.cos((b.lon-a.lon)*t);return(Math.atan2(y,x)/t+360)%360;}
+const tempF=T=>1+Math.min(.3,Math.max(0,18-T)*.011)+Math.max(0,T-30)*.006;
+// consumption & energy along samples. Each sample may carry wx:{t,ws,wd,pr} (temp °C, wind km/h, wind-from deg, rain mm/h)
 function energyProfile(S,car,o){
-  const tf=1+Math.min(.3,Math.max(0,18-o.temp)*.011)+Math.max(0,o.temp-30)*.006;
   const mass=car.kg+o.load, wf=1+o.load/car.kg*.35;
-  const E=[0],T=[0];let ferryH=0,ferryKm=0;
+  const E=[0],T=[0];let ferryH=0,ferryKm=0,tfSum=0,dSum=0,headSum=0,headMax=0,rainKm=0,tmin=99,tmax=-99,hasWx=false;
   for(let k=1;k<S.length;k++){
     const a=S[k-1],b=S[k],d=b.km-a.km;
     if(b.ferry){E.push(E[k-1]);const h=d/25;T.push(T[k-1]+h);ferryH+=h;ferryKm+=d;continue;}
-    const v=Math.max(10,b.v*o.speedPct/100);
-    const c=car.wh*(.42+.58*(v/100)**2)*tf*wf*o.adj;
+    const v=Math.max(10,b.v*o.speedPct/100),w=b.wx;
+    const temp=o.tempOverride!=null?o.tempOverride:(w?w.t:o.temp),tf=tempF(temp);
+    let head=0,rain=0;
+    if(w){hasWx=true;head=w.ws*Math.cos((w.wd-bearing(a,b))*Math.PI/180)*.6;rain=Math.min(.3,w.pr*.12);
+      headSum+=head*d;headMax=Math.max(headMax,head);if(w.pr>=.3)rainKm+=d;}
+    tmin=Math.min(tmin,temp);tmax=Math.max(tmax,temp);
+    const va=v+head;
+    const c=car.wh*(.42*(1+rain)+.58*va*Math.abs(va)/1e4)*tf*wf*o.adj;
     let e=d*c/1000;const dh=b.ele-a.ele, pot=mass*9.81*dh/3.6e6;
     e+=dh>0?pot/.9:pot*.6;
+    tfSum+=tf*d;dSum+=d;
     E.push(E[k-1]+e);T.push(T[k-1]+d/v);}
-  return{E,T,ferryH,ferryKm,tf};}
+  const tf=dSum?tfSum/dSum:tempF(o.temp);
+  return{E,T,ferryH,ferryKm,tf,wx:{has:hasWx,tmin,tmax,headAvg:dSum?headSum/dSum:0,headMax,rainKm}};}
 
 function chargeMinutes(car,siteKW,s,t){
   let h=0;for(let x=Math.floor(s);x<Math.ceil(t);x++){
@@ -368,6 +389,17 @@ function chargeMinutes(car,siteKW,s,t){
     const p=Math.max(1,Math.min(siteKW*.96,car.dckw*interp(CURVES[car.curve],lo+.5*(hi-lo))));
     h+=car.kwh*(hi-lo)/100/p;}
   return h*60;}
+
+const FOOD=['cafe','restaurant','fast_food','pub','bakery','ice_cream'];
+function amenSummary(site){const l=site&&site.amen;if(!l)return null;
+  return{food:l.filter(x=>FOOD.includes(x.k)).length,toilets:l.some(x=>x.k==='toilets'),shop:l.some(x=>x.k==='supermarket'||x.k==='convenience'),play:l.some(x=>x.k==='playground')};}
+// extra planning cost (hours) for a stop that doesn't suit the chosen stop preference
+function stopPenalty(site,arrMs,o){
+  if(!o.stopPref||o.stopPref==='any')return 0;const a=amenSummary(site);if(!a)return 0;
+  let p=(!a.toilets&&!a.food)?.12:0;
+  if(o.stopPref==='meal'){const d=new Date(arrMs),h=d.getHours()+d.getMinutes()/60;
+    if(((h>=11.5&&h<14)||(h>=17.5&&h<20))&&!a.food)p+=.35;}
+  return p;}
 
 // Attach candidate chargers to route samples
 function candidates(S,sites,car,corrKm,o){
@@ -409,6 +441,7 @@ function plan(S,prof,cands,car,o){
       const tNeed=Math.max(minArr+use/cap*100,o.socChg+pk/cap*100);
       legs.push({j,use,tNeed,drive:T[nj.k]-T[ni.k]+(ni.start?0:ni.dT/2)+(nj.end?0:nj.dT/2),minArr});}
     for(const st of best[i]){
+      const sp=ni.start?0:stopPenalty(ni.site,(o.depart||Date.now())+st.real*3600e3,o);
       let targets=[st.soc];
       if(!ni.start){targets=new Set();
         for(const L of legs)if(L.tNeed>st.soc&&L.tNeed<=o.socMax)targets.add(Math.ceil(L.tNeed));
@@ -419,7 +452,7 @@ function plan(S,prof,cands,car,o){
         for(const L of legs){
           if(L.tNeed>t+1e-6)continue;
           const arr=t-L.use/cap*100;
-          const time=st.time+cm/60+L.drive+(ni.start?0:ni.pen),real=st.real+cm/60+L.drive;
+          const time=st.time+cm/60+L.drive+(ni.start?0:ni.pen+sp),real=st.real+cm/60+L.drive;
           best[L.j].push({soc:arr,time,real,prev:{i,st,t,cm}});}}}
   }
   const fin=best[nodes.length-1];if(!fin.length)return{ok:false,nodes,best};
@@ -470,6 +503,7 @@ carSel.innerHTML=`<optgroup label="Our cars">${CARS.map((c,i)=>c.mine?opt(c,i):'
 function fillCar(i){const c=CARS[i];$('cap').value=c.kwh;$('wh').value=c.wh;$('dckw').value=c.dckw;$('conn').value=c.conn;}
 const saved=store.get('opts',null);
 carSel.value=saved?.car??CARS.findIndex(c=>c.mine);fillCar(+carSel.value);$('sc').value=saved?.sc||(CARS[+carSel.value].tesla?'prefer':'allow');
+if(saved?.stopPref)$('stopPref').value=saved.stopPref;
 if(saved)['soc0','socEnd','socChg','socMax','cap','wh','dckw','conn','load','spd','corr'].forEach(k=>{if(saved[k]!=null)$(k).value=saved[k];});
 carSel.onchange=()=>{fillCar(+carSel.value);$('sc').value=CARS[+carSel.value].tesla?'prefer':'allow';drawChargers();};
 $('sc').onchange=drawChargers;
@@ -477,9 +511,10 @@ $('conn').onchange=drawChargers;
 
 function readCar(){const base=CARS[+carSel.value];return{...base,tesla:base.tesla,kwh:+$('cap').value||base.kwh,wh:+$('wh').value||base.wh,dckw:+$('dckw').value||base.dckw,conn:$('conn').value};}
 function readOpts(){const n=(k,d)=>{const v=parseFloat($(k).value);return isFinite(v)?v:d;};
-  const o={sc:$('sc').value,soc0:n('soc0',90),socEnd:n('socEnd',15),socChg:n('socChg',10),socMax:n('socMax',80),load:n('load',150),speedPct:n('spd',100),corr:n('corr',5),adj:1};
+  const dv=$('dep').value?new Date($('dep').value).getTime():NaN;
+  const o={depart:isFinite(dv)&&dv>Date.now()-36e5?dv:Date.now(),stopPref:$('stopPref').value,tempOverride:isFinite(parseFloat($('temp').value))?parseFloat($('temp').value):null,sc:$('sc').value,soc0:n('soc0',90),socEnd:n('socEnd',15),socChg:n('socChg',10),socMax:n('socMax',80),load:n('load',150),speedPct:n('spd',100),corr:n('corr',5),adj:1};
   o.socMax=Math.min(100,Math.max(o.socMax,o.socChg+10));
-  store.set('opts',{sc:o.sc,car:+carSel.value,soc0:o.soc0,socEnd:o.socEnd,socChg:o.socChg,socMax:o.socMax,cap:$('cap').value,wh:$('wh').value,dckw:$('dckw').value,conn:$('conn').value,load:o.load,spd:o.speedPct,corr:o.corr});
+  store.set('opts',{stopPref:o.stopPref,sc:o.sc,car:+carSel.value,soc0:o.soc0,socEnd:o.socEnd,socChg:o.socChg,socMax:o.socMax,cap:$('cap').value,wh:$('wh').value,dckw:$('dckw').value,conn:$('conn').value,load:o.load,spd:o.speedPct,corr:o.corr});
   return o;}
 
 // ---- Geocoding ----
@@ -572,6 +607,11 @@ function logTrip(){
   h.unshift({t:Date.now(),from:short(D.startFrom),to:short(places.to),car:TRIP.car.name,carIdx:+carSel.value,km,cal:D.cal,factor:(TRIP.o.adj||1)*D.factor});
   store.set('history',h.slice(0,100));drawHistory();}
 
+// ---- Offline: keep the last plan ----
+function saveTrip(t){if(!t.P.ok)return;
+  const P={ok:true,totalH:t.P.totalH,endSoc:t.P.endSoc,stops:t.P.stops.map(s=>({arrive:s.arrive,depart:s.depart,mins:s.mins,arriveNext:s.arriveNext,node:{k:s.node.k,off:s.node.off,dKm:s.node.dKm,dE:s.node.dE,dT:s.node.dT,kw:s.node.kw,pen:s.node.pen,site:s.node.site}}))};
+  store.set('lastTrip',{saved:Date.now(),places,trip:{S:t.S,prof:t.prof,P,car:t.car,o:t.o,via:t.via,viaK:t.viaK,x:{...t.x,cands:[]}}});}
+
 // ---- Chargers ----
 // fetch first; fall back to JSONP (ArcGIS supports ?callback=) for file:// or CORS-strict browsers
 function jsonp(url){return new Promise((res,rej)=>{
@@ -655,6 +695,63 @@ async function addElevation(S){
   const el=j.elevation.map(e=>Math.max(0,e||0));
   for(let a=0;a<idx.length-1;a++){const i0=idx[a],i1=idx[a+1];for(let k=i0;k<=i1;k++)S[k].ele=el[a]+(el[a+1]-el[a])*(k-i0)/Math.max(1,i1-i0);}
   if(idx.length===1)S[0].ele=el[0];}
+// Forecast along the route at the hour you'll be there
+async function addWeather(S,departMs){
+  const n=Math.min(12,Math.max(2,Math.ceil(S[S.length-1].km/40))),idx=[...new Set(Array.from({length:n},(_,i)=>Math.round(i*(S.length-1)/(n-1))))];
+  const days=Math.min(7,Math.max(2,Math.ceil((departMs-Date.now())/864e5)+2));
+  const u=CFG.wx+'?latitude='+idx.map(i=>S[i].lat.toFixed(3)).join(',')+'&longitude='+idx.map(i=>S[i].lon.toFixed(3)).join(',')+
+    '&hourly=temperature_2m,precipitation,wind_speed_10m,wind_direction_10m&wind_speed_unit=kmh&timezone=UTC&timeformat=unixtime&forecast_days='+days;
+  const j=await(await fetch(u)).json();const arr=Array.isArray(j)?j:[j];if(!arr[0]||!arr[0].hourly)throw new Error(j.reason||'weather');
+  let t=0;const tk=[0];for(let k=1;k<S.length;k++){t+=(S[k].km-S[k-1].km)/Math.max(10,S[k].v);tk.push(t);}
+  let wi=0;
+  for(let k=0;k<S.length;k++){
+    while(wi<idx.length-1&&Math.abs(idx[wi+1]-k)<=Math.abs(idx[wi]-k))wi++;
+    const h=arr[wi].hourly,ts=(departMs+tk[k]*3600e3)/1000;
+    let hi=h.time.findIndex(x=>x>ts);hi=hi<=0?0:hi-1;
+    S[k].wx={t:h.temperature_2m[hi],ws:h.wind_speed_10m[hi]||0,wd:h.wind_direction_10m[hi]||0,pr:h.precipitation[hi]||0};
+    if(S[k].wx.t==null){delete S[k].wx;}}}
+// Food, toilets, shops and playgrounds within a short walk of each charger (OpenStreetMap via Overpass)
+const AMEN_K='cafe|restaurant|fast_food|pub|bakery|ice_cream|toilets|supermarket|convenience|playground';
+async function addAmenities(cands){
+  const cache=store.get('amen',{}),now=Date.now();
+  const need=cands.filter(c=>{const e=cache[c.site.id];return!(e&&now-e.t<7*864e5);}).slice(0,150);
+  if(need.length){
+    const q='[out:json][timeout:25];('+need.map(c=>`nwr(around:350,${c.site.lat.toFixed(5)},${c.site.lon.toFixed(5)})[~"^(amenity|shop|leisure)$"~"^(${AMEN_K})$"];`).join('')+');out center tags;';
+    const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),20000);
+    const r=await fetch(CFG.overpass,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl.signal});clearTimeout(tm);
+    const j=await r.json();
+    const els=(j.elements||[]).map(e=>({lat:e.lat??e.center?.lat,lon:e.lon??e.center?.lon,k:e.tags.amenity||e.tags.shop||e.tags.leisure,n:(e.tags.name||'').slice(0,40),o:(e.tags.opening_hours||'').slice(0,90)})).filter(e=>e.lat!=null&&new RegExp('^('+AMEN_K+')$').test(e.k));
+    for(const c of need)cache[c.site.id]={t:now,l:els.map(e=>({k:e.k,n:e.n,o:e.o,d:Math.round(hav(c.site.lat,c.site.lon,e.lat,e.lon)*1000)})).filter(e=>e.d<=350).sort((a,b)=>a.d-b.d).slice(0,15)};
+    const keys=Object.keys(cache);if(keys.length>300)keys.sort((a,b)=>cache[a].t-cache[b].t).slice(0,keys.length-300).forEach(k=>delete cache[k]);
+    store.set('amen',cache);}
+  for(const c of cands)c.site.amen=cache[c.site.id]?cache[c.site.id].l:null;}
+// OSM opening_hours at a given time: true/false, or null if not understood
+function ohOpen(oh,d){
+  if(!oh)return null;oh=oh.trim();if(oh==='24/7')return true;
+  const DAYS=['Su','Mo','Tu','We','Th','Fr','Sa'],wd=d.getDay(),mins=d.getHours()*60+d.getMinutes();let res=null;
+  for(const rule of oh.split(';')){const r=rule.trim();if(!r)continue;
+    const m=r.match(/^((?:(?:Mo|Tu|We|Th|Fr|Sa|Su|PH)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?\s*,?\s*)+)?(.*)$/);if(!m)return null;
+    const dp=(m[1]||'').trim(),tp=m[2].trim();let applies=!dp;
+    for(const seg of dp.split(',')){const sg=seg.trim();if(!sg||sg==='PH')continue;const[a,b]=sg.split('-');const ia=DAYS.indexOf(a),ib=b?DAYS.indexOf(b):ia;if(ia<0||ib<0)return null;
+      for(let i=ia,n=0;n<8;i=(i+1)%7,n++){if(i===wd)applies=true;if(i===ib)break;}}
+    if(!applies)continue;
+    if(/^(off|closed)$/i.test(tp)){res=false;continue;}
+    if(!tp||tp==='24/7'){res=true;continue;}
+    let open=false;
+    for(const span of tp.split(',')){const t=span.trim().match(/^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\+?$/);if(!t)return null;
+      const a=+t[1]*60+ +t[2];let b=+t[3]*60+ +t[4];if(b<=a)b+=1440;if((mins>=a&&mins<b)||mins+1440<b)open=true;}
+    res=open;}
+  return res;}
+const AMEN_LBL={cafe:'Café',restaurant:'Restaurant',fast_food:'Takeaway',pub:'Pub',bakery:'Bakery',ice_cream:'Ice cream',toilets:'Toilets',supermarket:'Supermarket',convenience:'Dairy / convenience',playground:'Playground'};
+function amenShort(site){const a=amenSummary(site);if(!a)return'';const p=[];if(a.food)p.push(a.food+' food');if(a.toilets)p.push('toilets');if(a.shop)p.push('shop');if(a.play)p.push('playground');return p.length?p.join(', '):'nothing listed nearby';}
+function amenHtml(site,arrMs){
+  const l=site.amen;if(!l)return'';if(!l.length)return'<div class="m">Nothing listed within 350 m</div>';
+  const d=new Date(arrMs),a=amenSummary(site);
+  const food=l.filter(x=>FOOD.includes(x.k)),openF=food.filter(x=>ohOpen(x.o,d)===true).length,knownF=food.filter(x=>ohOpen(x.o,d)!==null).length;
+  const chips=[a.food?`<span class="tag">Food ${a.food}${knownF?` · ${openF} open`:''}</span>`:'',a.toilets?'<span class="tag">Toilets</span>':'',a.shop?'<span class="tag">Shop</span>':'',a.play?'<span class="tag">Playground</span>':''].join('');
+  const items=l.slice(0,10).map(x=>{const op=ohOpen(x.o,d);return`<li>${esc(x.n||AMEN_LBL[x.k]||x.k)} <span class="note">${esc(x.n?AMEN_LBL[x.k]||x.k:'')} · ${x.d} m${op===true?' · open':op===false?' · closed':''}</span></li>`;}).join('');
+  return`<details class="am"><summary>${chips}</summary><ul>${items}</ul><p class="note" style="margin:2px 0 0">Open/closed is for your arrival time, from OpenStreetMap.</p></details>`;}
+
 async function getTemp(p){
   const j=await(await fetch(CFG.wx+`?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m`)).json();
   return j.current?.temperature_2m;}
@@ -670,18 +767,23 @@ async function computeTrip({from,via,to,soc0,adj,exclude},say=()=>{}){
   const track=buildTrack(steps);const tot=track[track.length-1].km;
   const S=resample(track,Math.max(1,tot/400));
   say('Elevation & weather…');
-  let elevOk=true;try{await addElevation(S);}catch(e){elevOk=false;}
-  let temp=parseFloat($('temp').value),tempAuto=false;
-  if(!isFinite(temp)){try{temp=await getTemp(S[Math.floor(S.length/2)]);tempAuto=true;}catch(e){}if(!isFinite(temp))temp=15;}
+  let elevOk=true,wxOk=true;
+  await Promise.all([addElevation(S).catch(()=>{elevOk=false;}),addWeather(S,o.depart).catch(()=>{wxOk=false;})]);
+  let temp=o.tempOverride,tempAuto=false;
+  if(temp==null){if(wxOk){const ts=S.filter(p=>p.wx).map(p=>p.wx.t);temp=ts.reduce((a,b)=>a+b,0)/Math.max(1,ts.length);tempAuto=true;}
+    else{try{temp=await getTemp(S[Math.floor(S.length/2)]);tempAuto=true;}catch(e){}}}
+  if(!isFinite(temp))temp=15;
   o.temp=temp;
+  const sites=exclude&&exclude.size?allSites().filter(x=>!exclude.has(x.id)):allSites();
+  const cands=candidates(S,sites,car,o.corr,o);
+  let amenOk=true;
+  say('Checking food & toilets…');try{await addAmenities(cands);}catch(e){amenOk=false;}
   say('Finding charge stops…');
   await new Promise(r=>setTimeout(r,20));
   const prof=energyProfile(S,car,o);
-  const sites=exclude&&exclude.size?allSites().filter(x=>!exclude.has(x.id)):allSites();
-  const cands=candidates(S,sites,car,o.corr,o);
   const P=plan(S,prof,cands,car,o);
   let viaK=-1;if(via){let b=1e9;S.forEach((q,k)=>{const d=hav(q.lat,q.lon,via.lat,via.lon);if(d<b){b=d;viaK=k;}});}
-  return{S,prof,P,car,o,via,viaK,x:{elevOk,temp,tempAuto,tot,cands}};}
+  const trip={S,prof,P,car,o,via,viaK,x:{elevOk,wxOk,amenOk,temp,tempAuto,tot,cands}};saveTrip(trip);return trip;}
 async function run(){
   const btn=$('go');$('msg').innerHTML='';
   if(!places.from||!places.to){$('msg').innerHTML='<div class="err">Pick a start and destination from the suggestions, or tap the map.</div>';return;}
@@ -710,7 +812,7 @@ function render(S,prof,P,car,o,x){
   if(!P.ok){out.innerHTML=`<div class="card"><h2>No plan found</h2><div class="err" style="margin:0">${esc(gapReport(S,prof,x.cands,car,o))}</div><p class="note">${x.cands.length} compatible ${esc(car.conn)} fast chargers found near this route.</p></div>`;return;}
   const chargeMin=P.stops.reduce((a,s)=>a+s.mins,0);
   const used=prof.E[prof.E.length-1];
-  const start=new Date();let clock=new Date(start);
+  const start=new Date(o.depart||Date.now());let clock=new Date(start);
   const ferryNote=prof.ferryH>0?`<span class="tag w">Includes ferry crossing (~${fmtH(prof.ferryH)} est., book separately)</span>`:'';
   let rows=`<li><div class="pin s">A</div><div><div class="t">${esc(places.from.label)}</div><div class="m">Depart ${fmtClock(clock)}</div></div><div class="r"><span class="soc">${Math.round(o.soc0)}%</span></div></li>`;
   let prevK=0,prevSoc=o.soc0,costSum=0,chgKwh=0;
@@ -721,7 +823,7 @@ function render(S,prof,P,car,o,x){
     rows+=`<li><div class="pin">${i+1}</div><div><div class="t">${esc(n.site.name)}</div>
       <div class="m">${n.site.tesla?'<span class="tag" style="background:#e31937;color:#fff">Supercharger</span>'+(car.tesla?'':'<span class="tag">Tesla app</span>'):''}${esc(n.site.op)} · ${Math.round(n.kw)} kW ${esc(car.conn)} · ${Math.round(S[n.k].km)} km${n.off>.5?` · ${n.off.toFixed(1)} km off route`:''}</div>
       <div class="m">Arrive ${fmtClock(arr)} · charge ${Math.round(s.mins)} min · leave ${fmtClock(clock)}</div>
-      <div class="m"><span class="cost">${money(cost)}</span> · ${kwh.toFixed(1)} kWh at ${money(rate,2)}/kWh</div></div>
+      <div class="m"><span class="cost">${money(cost)}</span> · ${kwh.toFixed(1)} kWh at ${money(rate,2)}/kWh</div>${amenHtml(n.site,arr.getTime())}</div>
       <div class="r"><span class="soc">${Math.round(s.arrive)}%</span> → <span class="soc">${Math.round(s.depart)}%</span></div></li>`;
     prevK=n.k;prevSoc=s.depart;});
   const lastK=S.length-1;clock=new Date(clock.getTime()+(prof.T[lastK]-prof.T[prevK]+(P.stops.length?P.stops[P.stops.length-1].node.dT/2:0))*3600e3);
@@ -736,13 +838,20 @@ function render(S,prof,P,car,o,x){
     <p class="note" style="margin:8px 0 0">Plus about ${money(Math.max(0,used-chgKwh)/.9*TARIFF.home)} of home power for the battery you start with (at ${money(TARIFF.home,2)}/kWh).</p>
     <button class="go" id="drive-go" type="button">Start driving</button>
     <div class="fig"><svg id="chart" aria-label="Battery and elevation along the route"></svg></div>
-    <p class="note" style="margin:4px 0 0"><span class="tag">${x.tempAuto?'Forecast':'Set'} ${Math.round(x.temp)}°C</span>${x.elevOk?'<span class="tag">Elevation included</span>':'<span class="tag w">Elevation unavailable, assumed flat</span>'}${ferryNote}</p>
+    <p class="note" style="margin:4px 0 0">${wxTags(prof,x)}${x.elevOk?'<span class="tag">Elevation included</span>':'<span class="tag w">Elevation unavailable, assumed flat</span>'}${ferryNote}</p>
     <ul class="leg">${rows}</ul>
-    <p class="note">Estimates only. Check charger status before you rely on it; EVRoam shows operator-reported status.</p></div>`;
+    <p class="note">Estimates only. Check charger status before you rely on it; EVRoam shows operator-reported status.${'serviceWorker' in navigator?' Saved for offline use.':''}</p></div>`;
   drawChart(S,prof,P,car,o);
   $('drive-go').onclick=startDrive;
   if(D)return;
   if(window.innerWidth<900)out.scrollIntoView({behavior:'smooth',block:'start'});}
+
+function wxTags(prof,x){const w=prof.wx;
+  if(!w.has)return`<span class="tag">${x.tempAuto?'Forecast':'Set'} ${Math.round(x.temp)}°C</span>${x.wxOk===false?'<span class="tag w">Wind &amp; rain forecast unavailable</span>':''}`;
+  const t=Math.round(w.tmin)===Math.round(w.tmax)?Math.round(w.tmin)+'°C':`${Math.round(w.tmin)}–${Math.round(w.tmax)}°C`;
+  const wind=w.headAvg>3?`<span class="tag w">Headwind ~${Math.round(w.headAvg/.6)} km/h</span>`:w.headAvg<-3?`<span class="tag">Tailwind ~${Math.round(-w.headAvg/.6)} km/h</span>`:'<span class="tag">Light wind</span>';
+  const rain=w.rainKm>5?`<span class="tag w">Rain ~${Math.round(w.rainKm)} km</span>`:'';
+  return`<span class="tag">${t}</span>${wind}${rain}`;}
 
 let chartRO;
 function drawChart(S,prof,P,car,o){
@@ -809,9 +918,9 @@ function onFix(lat,lon,acc){
   // passed a planned stop without entering battery: assume the planned charge happened
   for(const s of TRIP.P.stops)if(!D.passed.has(s.node.k)&&D.k>s.node.k+2){D.passed.add(s.node.k);if(D.anchor.k<s.node.k)D.anchor={k:s.node.k,soc:s.depart};}
   posMk.setLatLng([lat,lon]);if(D.follow)map.setView([lat,lon],Math.max(map.getZoom(),12),{animate:true});
-  $('dvGps').textContent=n.off<1.5?`GPS ±${Math.round(acc||0)} m`:`Off route ${n.off.toFixed(1)} km`;$('dvGps').className='dv-gps'+(n.off<1.5?'':' bad');
+  $('dvGps').textContent=(n.off<1.5?`GPS ±${Math.round(acc||0)} m`:`Off route ${n.off.toFixed(1)} km`)+(navigator.onLine?'':' · Offline, using saved plan');$('dvGps').className='dv-gps'+(n.off<1.5?'':' bad');
   update();
-  if(D.offCount>=3&&Date.now()-D.lastReplan>90000)replan('You left the planned route');}
+  if(D.offCount>=3&&Date.now()-D.lastReplan>90000&&navigator.onLine)replan('You left the planned route');}
 
 function update(){
   if(!D||!TRIP)return;const {S,prof,P,car,o}=TRIP,now=Date.now();
@@ -822,7 +931,7 @@ function update(){
   const eta=new Date(now+Math.max(0,prof.T[tk]-prof.T[D.k])*3600e3);
   $('dvNextLbl').textContent=nx?(nx.node.site.tesla?'Next charge · Supercharger':'Next charge'):'Destination';
   $('dvNext').textContent=nx?nx.node.site.name:(places.to?places.to.label:'Destination');
-  $('dvNextSub').textContent=nx?`${nx.node.site.op} · ${Math.round(nx.node.kw)} kW · charge to ${Math.round(nx.depart)}% (~${Math.round(nx.mins)} min)`:'No more charging needed';
+  $('dvNextSub').textContent=nx?`${nx.node.site.op} · ${Math.round(nx.node.kw)} kW · charge to ${Math.round(nx.depart)}% (~${Math.round(nx.mins)} min)${nx.node.site.amen?' · '+amenShort(nx.node.site):''}`:'No more charging needed';
   $('dvDist').textContent=dist<10?dist.toFixed(1)+' km':Math.round(dist)+' km';
   $('dvEta').textContent=fmtClock(eta);
   $('dvArr').textContent=Math.round(arr)+'%';$('dvArr').className=arr<min?'bad':arr<min+5?'warn':'good';
@@ -833,7 +942,7 @@ function update(){
   $('dvDestLbl').textContent=`arrive ${places.to?places.to.label.split(',')[0]:'destination'} · ~${Math.round(P.endSoc)}%`;
   $('dvFactor').textContent=D.factor===1?'':`Using ${Math.round(D.factor*100)}% of predicted energy`;
   $('dvList').innerHTML=ups.slice(1).map(s=>`<li><b>${esc(s.node.site.name)}</b><span>${Math.round(S[s.node.k].km-S[D.k].km)} km · ${Math.round(s.arrive)}% → ${Math.round(s.depart)}%</span></li>`).join('');
-  if(arr<min-3&&Date.now()-D.lastReplan>300000)replan('Battery is running lower than planned');}
+  if(arr<min-3&&Date.now()-D.lastReplan>300000&&navigator.onLine)replan('Battery is running lower than planned');}
 
 function showAlert(html,ms){$('dvAlert').innerHTML=html;$('dvAlert').hidden=false;clearTimeout(D.alertT);if(ms)D.alertT=setTimeout(()=>{if(D)$('dvAlert').hidden=true;},ms);}
 
@@ -857,7 +966,7 @@ async function replan(reason){
 
 // Charger watch: recheck EVRoam status of the stops still ahead
 async function checkChargers(){
-  if(!D||!TRIP)return;
+  if(!D||!TRIP||!navigator.onLine)return;
   const ids=upcoming().map(s=>s.node.site).filter(x=>!x.tesla&&typeof x.id==='number').map(x=>x.id);if(!ids.length)return;
   try{const u=CFG.evroam+'?'+new URLSearchParams({where:`OBJECTID IN (${ids.join(',')})`,outFields:'OBJECTID,name,operator,address,latitude,longitude,connectorsList',returnGeometry:'false',f:'json'});
     const j=await getJSON(u);if(!D)return;
@@ -875,7 +984,7 @@ $('dvPadForm').onsubmit=e=>{e.preventDefault();const v=parseFloat($('dvPadIn').v
   if(v<=pred+5&&raw>3){const f=Math.min(1.6,Math.max(.6,(a.soc-v)/raw));D.factor=raw>8?f:(D.factor+f)/2;}
   D.anchor={k:D.k,soc:v};D.cal=true;$('dvPad').hidden=true;update();if(D.share)publishStatus();};
 $('dvExit').onclick=stopDrive;
-$('dvReplan').onclick=()=>replan('Manual re-plan');
+$('dvReplan').onclick=()=>navigator.onLine?replan('Manual re-plan'):showAlert('You\'re offline. Keeping the saved plan until you have coverage.',6000);
 $('dvFollow').onclick=()=>setFollow(!D.follow);
 
 // ================= Live trip sharing (end-to-end encrypted via ntfy.sh) =================
@@ -945,6 +1054,15 @@ if(VIEW){
   (async()=>{try{key=await importKey(b64u.dec(location.hash.slice(1)));}catch(e){vw.innerHTML='<div class="err">This live link is incomplete. Ask for the full link.</div>';return;}
     drawV();await poll();setInterval(poll,15000);setInterval(drawV,30000);})();
 }
+
+// ---- Restore last plan (works offline) + service worker ----
+if(!VIEW){const lt=store.get('lastTrip',null);
+  if(lt&&Date.now()-lt.saved<4*864e5&&lt.trip&&lt.places&&lt.places.from&&lt.places.to){
+    places=lt.places;['from','via','to'].forEach(f=>$(f).value=places[f]?places[f].label:'');
+    TRIP=lt.trip;try{drawRoute(TRIP.S,TRIP.P);render(TRIP.S,TRIP.prof,TRIP.P,TRIP.car,TRIP.o,TRIP.x);
+      $('msg').innerHTML=`<p class="note" style="margin:8px 0 0">Showing your last plan from ${new Date(lt.saved).toLocaleString('en-NZ',{weekday:'short',hour:'numeric',minute:'2-digit'})}. Plan again for fresh charger and weather data.</p>`;}catch(e){TRIP=null;}}}
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+window.addEventListener('online',()=>{if(D)$('dvGps').textContent='Back online';});
 }
 </script>
 </body>
