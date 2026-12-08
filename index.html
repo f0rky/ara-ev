@@ -639,7 +639,7 @@ const dEnd=(y)=>{if(!drg)return;sheet.classList.remove('dragging');const vel=(y-
   else if(Math.abs(vel)>.45){const i=DET.indexOf(detent);t=DET[vel>0?Math.min(2,i+1):Math.max(0,i-1)];if(drg.y>detentY('mid')+40&&vel>0)t='peek';}
   else t=DET.reduce((a,b)=>Math.abs(detentY(b)-drg.y)<Math.abs(detentY(a)-drg.y)?b:a);
   drg=null;setDetent(t);};
-sHead.addEventListener('pointerdown',e=>{if(!isSheet()||e.target.closest('button'))return;sHead.setPointerCapture(e.pointerId);dStart(e.clientY);});
+sHead.addEventListener('pointerdown',e=>{if(!isSheet()||e.target.closest('button'))return;try{sHead.setPointerCapture(e.pointerId);}catch(_){}dStart(e.clientY);});
 sHead.addEventListener('pointermove',e=>dMove(e.clientY));
 sHead.addEventListener('pointerup',e=>dEnd(e.clientY));sHead.addEventListener('pointercancel',e=>dEnd(e.clientY));
 // drag the sheet from its content: pull down at the top to shrink, push up to expand before scrolling
@@ -853,7 +853,7 @@ function setLim(hid,v){const b=BAR[hid],l=lim();v=Math.round(Math.max(b.min,Math
 function commitLim(){readOpts();$('styleDesc').textContent=styleText();if(TRIP)autoPlan();}
 Object.keys(BAR).forEach(hid=>{const h=$(hid);let drag=false;
   const pct=x=>{const r=$('bat').getBoundingClientRect();return(x-r.left)/r.width*100;};
-  h.addEventListener('pointerdown',e=>{drag=true;h.setPointerCapture(e.pointerId);e.preventDefault();});
+  h.addEventListener('pointerdown',e=>{drag=true;e.preventDefault();try{h.setPointerCapture(e.pointerId);}catch(_){}});
   h.addEventListener('pointermove',e=>{if(drag)setLim(hid,pct(e.clientX));});
   const end=()=>{if(drag){drag=false;commitLim();}};h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end);
   h.addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];if(!d)return;e.preventDefault();setLim(hid,+$(BAR[hid].id).value+d*(e.shiftKey?5:1));clearTimeout(h._t);h._t=setTimeout(commitLim,600);});});
