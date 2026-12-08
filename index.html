@@ -535,6 +535,7 @@ const fixLabel=l=>String(l||'').replace(/\s+/g,' ').replace(/\s*,\s*/g,', ').rep
 const ST='Street|St|Road|Rd|Avenue|Ave|Drive|Dr|Highway|Hwy|Place|Pl|Lane|Ln|Terrace|Tce|Crescent|Cres|Way|Esplanade|Parade|Boulevard|Quay|Square|Mall|Close|Grove';
 function tidyAddr(a){
   let t=String(a||'').replace(/\s+/g,' ').replace(/\bNew Zealand\b/gi,'').replace(/\band\s*,\s*/gi,'and ').replace(/\s*&\s*/g,' & ');
+  t=t.replace(/\b[A-Z]{4,}\b/g,w=>w[0]+w.slice(1).toLowerCase());
   t=t.replace(new RegExp('\\b('+ST+')\\b','gi'),w=>w[0].toUpperCase()+w.slice(1).toLowerCase());
   t=t.replace(new RegExp('\\b('+ST+')\\s+(?!(?:East|West|North|South|Extension|Ext)\\b)(?=[A-Z][a-z])','g'),'$1, ');
   t=t.replace(new RegExp('\\b('+ST+')\\s+(East|West|North|South)\\s+(?=[A-Z][a-z])','g'),'$1 $2, ');
