@@ -250,8 +250,10 @@ const CARS=[
  ['VW ID.4 Pro 77',77,175,135,'CCS2','nmc',2050],
  ['GWM Ora 63',59,165,80,'CCS2','lfp',1550],
  ['Renault Zoe ZE50',52,165,50,'CCS2','nmc',1500],
- ['Custom',60,160,100,'CCS2','nmc',1800]
-].map(a=>({name:a[0],kwh:a[1],wh:a[2],dckw:a[3],conn:a[4],curve:a[5],kg:a[6],tesla:a[0].startsWith('Tesla')}));
+ ['Custom',60,160,100,'CCS2','nmc',1800],
+ ['2026 BYD Atto 3 (non-Evo)',60,170,88,'CCS2','lfp',1750,1],
+ ['2027 Tesla Model Y Premium RWD',75,148,250,'CCS2','nmc',1930,1]
+].map(a=>({name:a[0],kwh:a[1],wh:a[2],dckw:a[3],conn:a[4],curve:a[5],kg:a[6],mine:!!a[7],tesla:/Tesla/.test(a[0])}));
 
 const R=6371;
 function hav(a,b,c,d){const t=Math.PI/180,x=(c-a)*t,y=(d-b)*t,h=Math.sin(x/2)**2+Math.cos(a*t)*Math.cos(c*t)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
@@ -436,10 +438,11 @@ function setPlace(f,p){places[f]=p;$(f).value=p?p.label:'';store.set('places',pl
 
 // ---- Vehicles ----
 const carSel=$('car');
-carSel.innerHTML=CARS.map((c,i)=>`<option value="${i}">${esc(c.name)}</option>`).join('');
+const opt=(c,i)=>`<option value="${i}">${esc(c.name)}</option>`;
+carSel.innerHTML=`<optgroup label="Our cars">${CARS.map((c,i)=>c.mine?opt(c,i):'').join('')}</optgroup><optgroup label="All models">${CARS.map((c,i)=>c.mine?'':opt(c,i)).join('')}</optgroup>`;
 function fillCar(i){const c=CARS[i];$('cap').value=c.kwh;$('wh').value=c.wh;$('dckw').value=c.dckw;$('conn').value=c.conn;}
 const saved=store.get('opts',null);
-carSel.value=saved?.car??0;fillCar(+carSel.value);$('sc').value=saved?.sc||(CARS[+carSel.value].tesla?'prefer':'allow');
+carSel.value=saved?.car??CARS.findIndex(c=>c.mine);fillCar(+carSel.value);$('sc').value=saved?.sc||(CARS[+carSel.value].tesla?'prefer':'allow');
 if(saved)['soc0','socEnd','socChg','socMax','cap','wh','dckw','conn','load','spd','corr'].forEach(k=>{if(saved[k]!=null)$(k).value=saved[k];});
 carSel.onchange=()=>{fillCar(+carSel.value);$('sc').value=CARS[+carSel.value].tesla?'prefer':'allow';drawChargers();};
 $('sc').onchange=drawChargers;
