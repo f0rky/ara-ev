@@ -40,6 +40,8 @@ button.go{background:var(--blue);color:#fff;border:0;font-weight:800;width:100%;
 button.go:disabled{opacity:.6}
 button.sm{min-height:36px;font-size:14px;padding:4px 10px}
 .loc{position:relative}
+.locrow{display:flex;gap:6px}.locrow button{flex:none;width:44px;padding:0;display:grid;place-items:center;color:var(--blue)}
+:root[data-theme=dark] .locrow button{color:#9cc2ff}
 .sug{position:absolute;left:0;right:0;top:100%;z-index:1200;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0003;display:none}
 .sug button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;font-size:14px;min-height:42px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
@@ -83,7 +85,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:36px;di
   <div class="panel">
     <div class="card">
       <h2>Trip</h2>
-      <div class="loc"><label for="from">From</label><input id="from" autocomplete="off" placeholder="Town, address or lat,lon"><div class="sug" id="from-s"></div></div>
+      <div class="loc"><label for="from">From</label><div class="locrow"><input id="from" autocomplete="off" placeholder="Town, address or lat,lon"><button id="here" type="button" title="Use my location" aria-label="Use my current location"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg></button></div><div class="sug" id="from-s"></div></div>
       <div class="loc"><label for="via">Via (optional)</label><input id="via" autocomplete="off" placeholder="e.g. Taupō"><div class="sug" id="via-s"></div></div>
       <div class="loc"><label for="to">To</label><input id="to" autocomplete="off" placeholder="Town, address or lat,lon"><div class="sug" id="to-s"></div></div>
       <div class="chips" id="presets"></div>
@@ -395,6 +397,22 @@ function wireLoc(f){
   inp.addEventListener('blur',()=>setTimeout(()=>box.style.display='none',250));}
 ['from','via','to'].forEach(wireLoc);
 const sp=store.get('places',null);if(sp)['from','via','to'].forEach(f=>{if(sp[f])setPlace(f,sp[f]);});
+
+// ---- Device location ----
+$('here').onclick=()=>{
+  const b=$('here');
+  if(!navigator.geolocation){$('msg').innerHTML='<div class="err">Location isn\'t available in this browser.</div>';return;}
+  b.disabled=true;$('from').value='Finding your location…';
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    const lat=+pos.coords.latitude.toFixed(5),lon=+pos.coords.longitude.toFixed(5);
+    let label='Current location';
+    try{const j=await(await fetch(`${CFG.nominatim}/reverse?`+new URLSearchParams({lat,lon,format:'jsonv2',zoom:16}))).json();
+      const a=j.address||{};const part=[a.road,a.suburb||a.town||a.city||a.village].filter(Boolean).join(', ');if(part)label='Current location ('+part+')';}catch(e){}
+    setPlace('from',{lat,lon,label});b.disabled=false;
+    map.setView([lat,lon],Math.max(map.getZoom(),11));},
+  err=>{b.disabled=false;$('from').value=places.from?places.from.label:'';
+    $('msg').innerHTML=`<div class="err">Couldn't get your location${err.code===1?': permission was denied. On iPhone check Settings → Privacy &amp; Security → Location Services → Safari Websites.':'.'}</div>`;},
+  {enableHighAccuracy:true,timeout:15000,maximumAge:60000});};
 
 const PRESETS=[
   ['New Plymouth → Auckland',{lat:-39.0579,lon:174.0752,label:'New Plymouth'},{lat:-36.8485,lon:174.7633,label:'Auckland'}],
