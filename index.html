@@ -116,6 +116,7 @@ details.am{margin-top:4px}details.am summary{min-height:30px;font-weight:400}det
       <div class="chips" id="presets"></div>
       <div class="chips" id="saved"></div>
       <button class="sm" id="saveTrip" type="button" style="margin-top:8px">☆ Save this trip</button>
+      <form id="saveForm" hidden style="margin-top:8px"><label for="saveName">Name this trip</label><div class="locrow"><input id="saveName" maxlength="40"><button type="submit" style="width:auto;padding:0 14px">Save</button></div></form>
       <p class="note" style="margin:8px 0 0">Tip: tap the map to set start or destination.</p>
     </div>
 
@@ -497,7 +498,8 @@ layer.dc.addTo(map);
 map.on('click',e=>{
   const {lat,lng}=e.latlng;const d=document.createElement('div');
   d.innerHTML=`<div class="chg-pop"><b>${lat.toFixed(4)}, ${lng.toFixed(4)}</b><br><button class="sm" data-f="from">Start here</button> <button class="sm" data-f="to">Go here</button></div>`;
-  d.querySelectorAll('button').forEach(b=>b.onclick=()=>{setPlace(b.dataset.f,{lat,lon:lng,label:`${lat.toFixed(4)}, ${lng.toFixed(4)}`});map.closePopup();});
+  d.querySelectorAll('button').forEach(b=>b.onclick=async()=>{const f=b.dataset.f,pl={lat:+lat.toFixed(6),lon:+lng.toFixed(6),label:`${lat.toFixed(4)}, ${lng.toFixed(4)}`};setPlace(f,pl);map.closePopup();
+    try{const l=await reverseLabel(pl.lat,pl.lon);if(l&&places[f]===pl){pl.label=l;setPlace(f,pl);}}catch(e){}});
   L.popup().setLatLng(e.latlng).setContent(d).openOn(map);});
 
 function setPlace(f,p){places[f]=p;$(f).value=p?p.label:'';store.set('places',places);}
@@ -526,6 +528,19 @@ function readOpts(){const n=(k,d)=>{const v=parseFloat($(k).value);return isFini
   store.set('opts',{after:o.after,afterKw:$('afterKw').value,afterKm:o.afterKm,stopPref:o.stopPref,sc:o.sc,car:+carSel.value,soc0:o.soc0,socEnd:o.socEnd,socChg:o.socChg,socMax:o.socMax,cap:$('cap').value,wh:$('wh').value,dckw:$('dckw').value,conn:$('conn').value,load:o.load,spd:o.speedPct,corr:o.corr});
   return o;}
 
+// ---- Place labels ----
+// "2, Cowling Road, Hurdon, New Plymouth" -> "2 Cowling Road, Hurdon"
+const fixLabel=l=>String(l||'').replace(/^(\d+[A-Za-z]?(?:\/\d+[A-Za-z]?)?),\s+/,'$1 ');
+function placeLabel(x){const a=x.address||{};
+  const street=a.road?(a.house_number?a.house_number+' '+a.road:a.road):null;
+  const area=a.suburb||a.village||a.town||a.city_district||a.city||a.hamlet||a.county;
+  const name=x.name&&x.name!==a.road&&x.name!==area?x.name:null;
+  const parts=[name,street,area].filter(Boolean);
+  if(parts.length<2&&a.city&&a.city!==area)parts.push(a.city);
+  return parts.length?[...new Set(parts)].slice(0,3).join(', '):fixLabel(String(x.display_name||'').split(',').slice(0,3).join(','));}
+async function reverseLabel(lat,lon){const j=await(await fetch(`${CFG.nominatim}/reverse?`+new URLSearchParams({lat,lon,format:'jsonv2',zoom:18,addressdetails:1}))).json();return j&&j.address?placeLabel(j):null;}
+const shortName=p=>{if(!p)return'?';const m=p.label.match(/^Current location \((.+)\)$/);return(m?m[1]:fixLabel(p.label)).split(',')[0].trim();};
+
 // ---- Geocoding ----
 let gT;
 function wireLoc(f){
@@ -535,14 +550,14 @@ function wireLoc(f){
     if(m){places[f]={lat:+m[1],lon:+m[3],label:q};box.style.display='none';return;}
     if(q.length<3){box.style.display='none';return;}
     gT=setTimeout(async()=>{
-      try{const r=await fetch(`${CFG.nominatim}/search?`+new URLSearchParams({q,format:'jsonv2',countrycodes:'nz',limit:6,addressdetails:0}));
+      try{const r=await fetch(`${CFG.nominatim}/search?`+new URLSearchParams({q,format:'jsonv2',countrycodes:'nz',limit:6,addressdetails:1}));
         const j=await r.json();
-        box.innerHTML=j.map((x,i)=>`<button data-i="${i}">${esc(x.display_name.replace(/, New Zealand.*$/,''))}</button>`).join('')||'<button disabled>No matches in NZ</button>';
-        box.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{const x=j[+b.dataset.i];setPlace(f,{lat:+x.lat,lon:+x.lon,label:x.display_name.split(',').slice(0,2).join(',')});box.style.display='none';});
+        box.innerHTML=j.map((x,i)=>`<button data-i="${i}">${esc(fixLabel(x.display_name.replace(/, New Zealand.*$/,'')))}</button>`).join('')||'<button disabled>No matches in NZ</button>';
+        box.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{const x=j[+b.dataset.i];setPlace(f,{lat:+x.lat,lon:+x.lon,label:placeLabel(x)});box.style.display='none';});
         box.style.display='block';}catch(e){box.style.display='none';}},450);});
   inp.addEventListener('blur',()=>setTimeout(()=>box.style.display='none',250));}
 ['from','via','to'].forEach(wireLoc);
-const sp=store.get('places',null);if(sp)['from','via','to'].forEach(f=>{if(sp[f])setPlace(f,sp[f]);});
+const sp=store.get('places',null);if(sp)['from','via','to'].forEach(f=>{if(sp[f])setPlace(f,{...sp[f],label:fixLabel(sp[f].label)});});
 
 // ---- Device location ----
 $('here').onclick=()=>{
@@ -552,8 +567,8 @@ $('here').onclick=()=>{
   navigator.geolocation.getCurrentPosition(async pos=>{
     const lat=+pos.coords.latitude.toFixed(5),lon=+pos.coords.longitude.toFixed(5);
     let label='Current location';
-    try{const j=await(await fetch(`${CFG.nominatim}/reverse?`+new URLSearchParams({lat,lon,format:'jsonv2',zoom:16}))).json();
-      const a=j.address||{};const part=[a.road,a.suburb||a.town||a.city||a.village].filter(Boolean).join(', ');if(part)label='Current location ('+part+')';}catch(e){}
+    try{const j=await(await fetch(`${CFG.nominatim}/reverse?`+new URLSearchParams({lat,lon,format:'jsonv2',zoom:18,addressdetails:1}))).json();
+      if(j&&j.address){const l=placeLabel(j);if(l)label='Current location ('+l+')';}}catch(e){}
     setPlace('from',{lat,lon,label});b.disabled=false;
     map.setView([lat,lon],Math.max(map.getZoom(),11));},
   err=>{b.disabled=false;$('from').value=places.from?places.from.label:'';
@@ -585,15 +600,20 @@ $('tariffs').innerHTML=Object.keys(TARIFF_DEF).map(k=>`<div><label for="tf-${k}"
 Object.keys(TARIFF_DEF).forEach(k=>$('tf-'+k).onchange=e=>{const v=parseFloat(e.target.value);TARIFF[k]=isFinite(v)?v:TARIFF_DEF[k];store.set('tariff',TARIFF);if(TRIP)render(TRIP.S,TRIP.prof,TRIP.P,TRIP.car,TRIP.o,TRIP.x);});
 
 // ---- Saved trips ----
-function drawSaved(){const sv=store.get('saved',[]);
+function drawSaved(){let sv=store.get('saved',[]);
+  if(sv.some(t=>!t.v2)){sv=sv.map(t=>{const fx=p=>p?{...p,label:fixLabel(p.label)}:p;const n={...t,from:fx(t.from),via:fx(t.via),to:fx(t.to),v2:1};
+    if(/^[\d\w]{1,4} →|→ [\d\w]{1,4}$/.test(t.name)||/^Here →|→ Here$/.test(t.name))n.name=shortName(n.from)+' → '+shortName(n.to);return n;});store.set('saved',sv);}
   $('saved').innerHTML=sv.map((t,i)=>`<span class="sv"><button data-i="${i}" type="button">★ ${esc(t.name)}</button><button data-del="${i}" type="button" aria-label="Remove ${esc(t.name)}">×</button></span>`).join('');
   $('saved').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const t=store.get('saved',[])[+b.dataset.i];if(!t)return;setPlace('from',t.from);setPlace('via',t.via||null);setPlace('to',t.to);if(t.car!=null&&CARS[t.car]){carSel.value=t.car;carSel.onchange();}});
   $('saved').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const v=store.get('saved',[]);v.splice(+b.dataset.del,1);store.set('saved',v);drawSaved();});}
 $('saveTrip').onclick=()=>{
   if(!places.from||!places.to){$('msg').innerHTML='<div class="err">Set a start and destination first.</div>';return;}
-  const short=p=>p.label.replace(/^Current location.*$/,'Here').split(',')[0];
-  const v=store.get('saved',[]);v.unshift({name:short(places.from)+' → '+short(places.to),from:places.from,via:places.via,to:places.to,car:+carSel.value});
-  store.set('saved',v.slice(0,12));drawSaved();};
+  $('saveName').value=shortName(places.from)+' → '+shortName(places.to);$('saveForm').hidden=false;$('saveName').focus();$('saveName').select();};
+$('saveForm').onsubmit=e=>{e.preventDefault();if(!places.from||!places.to)return;
+  const strip=p=>p?{lat:p.lat,lon:p.lon,label:p.label}:null;
+  const name=$('saveName').value.trim()||shortName(places.from)+' → '+shortName(places.to);
+  const v=store.get('saved',[]);v.unshift({v2:1,name,from:strip(places.from),via:strip(places.via),to:strip(places.to),car:+carSel.value});
+  store.set('saved',v.slice(0,12));$('saveForm').hidden=true;drawSaved();};
 drawSaved();
 
 // ---- Trip history ----
@@ -611,7 +631,7 @@ carSel.addEventListener('change',drawHistory);
 drawHistory();
 function logTrip(){
   if(!D||!TRIP)return;const km=D.kmDone+TRIP.S[D.k].km;if(km<5)return;
-  const short=p=>p?p.label.replace(/^Current location.*$/,'Here').split(',')[0]:'?';
+  const short=shortName;
   const h=store.get('history',[]);
   h.unshift({t:Date.now(),from:short(D.startFrom),to:short(places.to),car:TRIP.car.name,carIdx:+carSel.value,km,cal:D.cal,factor:(TRIP.o.adj||1)*D.factor});
   store.set('history',h.slice(0,100));drawHistory();}
