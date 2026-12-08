@@ -76,6 +76,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:36px;di
 .hist{list-style:none;margin:0;padding:0}.hist li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.hist span{color:var(--mut);white-space:nowrap}
 .learn{background:var(--blue2);border-radius:10px;padding:10px;font-size:14px;margin-bottom:8px}
 .cost{font-weight:700}
+.goal{margin-top:4px;font-size:13px;background:var(--blue2);border-radius:8px;padding:6px 8px}
 details.am{margin-top:4px}details.am summary{min-height:30px;font-weight:400}details.am ul{margin:4px 0 0;padding-left:18px;font-size:13px}
 #viewer{display:none}body.view .panel>*:not(#viewer){display:none}body.view #viewer{display:block}
 .toggles{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;margin-top:6px}
@@ -106,6 +107,11 @@ details.am{margin-top:4px}details.am summary{min-height:30px;font-weight:400}det
       <div class="row">
         <div><label for="dep">Leave at</label><input id="dep" type="datetime-local"></div>
         <div><label for="stopPref">Charge stops</label><select id="stopPref"><option value="toilets">Toilets or café nearby</option><option value="meal">Food at meal times</option><option value="any">Fastest only</option></select></div>
+      </div>
+      <div class="row">
+        <div><label for="after">After you arrive</label><select id="after"><option value="charge">Charging there overnight</option><option value="next">Driving on, no charging</option><option value="return">Driving back, no charging</option></select></div>
+        <div id="afterKwBox"><label for="afterKw">Charger there</label><select id="afterKw"><option value="2.3">Wall socket 2.3 kW</option><option value="7.4" selected>Wallbox 7 kW</option><option value="11">11 kW</option><option value="22">22 kW</option></select></div>
+        <div id="afterKmBox" hidden><label for="afterKm">Then driving (km)</label><input id="afterKm" type="number" min="0" step="5" value="60"></div>
       </div>
       <div class="chips" id="presets"></div>
       <div class="chips" id="saved"></div>
@@ -433,7 +439,7 @@ function plan(S,prof,cands,car,o){
     for(let j=i+1;j<nodes.length;j++){
       const nj=nodes[j];
       for(let k=nodes[j-1].k+1;k<=nj.k;k++)peak=Math.max(peak,E[k]-E[ni.k]);
-      const lim=Math.max(o.socMax,ni.start?o.soc0:0);
+      const lim=Math.max(o.socMax,o.socMaxEnd||0,ni.start?o.soc0:0);
       if(o.socChg+Math.max(peak,0)/cap*100>lim)break;
       const half=(ni.start?0:ni.dE/2)+(nj.end?0:nj.dE/2);
       const use=E[nj.k]-E[ni.k]+half,pk=Math.max(peak,0)+half;
@@ -444,7 +450,7 @@ function plan(S,prof,cands,car,o){
       const sp=ni.start?0:stopPenalty(ni.site,(o.depart||Date.now())+st.real*3600e3,o);
       let targets=[st.soc];
       if(!ni.start){targets=new Set();
-        for(const L of legs)if(L.tNeed>st.soc&&L.tNeed<=o.socMax)targets.add(Math.ceil(L.tNeed));
+        for(const L of legs)if(L.tNeed>st.soc&&L.tNeed<=(nodes[L.j].end?Math.max(o.socMax,o.socMaxEnd||0):o.socMax))targets.add(Math.ceil(L.tNeed));
         for(let t=Math.ceil(st.soc/10)*10;t<=o.socMax;t+=10)if(t>st.soc)targets.add(t);
         if(o.socMax>st.soc)targets.add(o.socMax);targets=[...targets];}
       for(const t of targets){
@@ -504,6 +510,9 @@ function fillCar(i){const c=CARS[i];$('cap').value=c.kwh;$('wh').value=c.wh;$('d
 const saved=store.get('opts',null);
 carSel.value=saved?.car??CARS.findIndex(c=>c.mine);fillCar(+carSel.value);$('sc').value=saved?.sc||(CARS[+carSel.value].tesla?'prefer':'allow');
 if(saved?.stopPref)$('stopPref').value=saved.stopPref;
+if(saved?.after){$('after').value=saved.after;if(saved.afterKw)$('afterKw').value=saved.afterKw;if(saved.afterKm!=null)$('afterKm').value=saved.afterKm;}
+const syncAfter=()=>{const v=$('after').value;$('afterKwBox').hidden=v!=='charge';$('afterKmBox').hidden=v!=='next';};
+$('after').onchange=syncAfter;syncAfter();
 if(saved)['soc0','socEnd','socChg','socMax','cap','wh','dckw','conn','load','spd','corr'].forEach(k=>{if(saved[k]!=null)$(k).value=saved[k];});
 carSel.onchange=()=>{fillCar(+carSel.value);$('sc').value=CARS[+carSel.value].tesla?'prefer':'allow';drawChargers();};
 $('sc').onchange=drawChargers;
@@ -512,9 +521,9 @@ $('conn').onchange=drawChargers;
 function readCar(){const base=CARS[+carSel.value];return{...base,tesla:base.tesla,kwh:+$('cap').value||base.kwh,wh:+$('wh').value||base.wh,dckw:+$('dckw').value||base.dckw,conn:$('conn').value};}
 function readOpts(){const n=(k,d)=>{const v=parseFloat($(k).value);return isFinite(v)?v:d;};
   const dv=$('dep').value?new Date($('dep').value).getTime():NaN;
-  const o={depart:isFinite(dv)&&dv>Date.now()-36e5?dv:Date.now(),stopPref:$('stopPref').value,tempOverride:isFinite(parseFloat($('temp').value))?parseFloat($('temp').value):null,sc:$('sc').value,soc0:n('soc0',90),socEnd:n('socEnd',15),socChg:n('socChg',10),socMax:n('socMax',80),load:n('load',150),speedPct:n('spd',100),corr:n('corr',5),adj:1};
+  const o={after:$('after').value,afterKw:parseFloat($('afterKw').value)||7.4,afterKm:Math.max(0,n('afterKm',60)),depart:isFinite(dv)&&dv>Date.now()-36e5?dv:Date.now(),stopPref:$('stopPref').value,tempOverride:isFinite(parseFloat($('temp').value))?parseFloat($('temp').value):null,sc:$('sc').value,soc0:n('soc0',90),socEnd:n('socEnd',15),socChg:n('socChg',10),socMax:n('socMax',80),load:n('load',150),speedPct:n('spd',100),corr:n('corr',5),adj:1};
   o.socMax=Math.min(100,Math.max(o.socMax,o.socChg+10));
-  store.set('opts',{stopPref:o.stopPref,sc:o.sc,car:+carSel.value,soc0:o.soc0,socEnd:o.socEnd,socChg:o.socChg,socMax:o.socMax,cap:$('cap').value,wh:$('wh').value,dckw:$('dckw').value,conn:$('conn').value,load:o.load,spd:o.speedPct,corr:o.corr});
+  store.set('opts',{after:o.after,afterKw:$('afterKw').value,afterKm:o.afterKm,stopPref:o.stopPref,sc:o.sc,car:+carSel.value,soc0:o.soc0,socEnd:o.socEnd,socChg:o.socChg,socMax:o.socMax,cap:$('cap').value,wh:$('wh').value,dckw:$('dckw').value,conn:$('conn').value,load:o.load,spd:o.speedPct,corr:o.corr});
   return o;}
 
 // ---- Geocoding ----
@@ -695,6 +704,20 @@ async function addElevation(S){
   const el=j.elevation.map(e=>Math.max(0,e||0));
   for(let a=0;a<idx.length-1;a++){const i0=idx[a],i1=idx[a+1];for(let k=i0;k<=i1;k++)S[k].ele=el[a]+(el[a+1]-el[a])*(k-i0)/Math.max(1,i1-i0);}
   if(idx.length===1)S[0].ele=el[0];}
+// "Arrive ready": how much battery you need on arrival for what happens next
+function arrivalGoal(S,prof,cands,car,o){
+  const tot=S[S.length-1].km,drv=Math.max(1,tot-prof.ferryKm),wh=prof.E[prof.E.length-1]*1000/drv;
+  const pct=km=>km*wh/1000/car.kwh*100*1.05;
+  if(o.after==='next'){const need=o.socEnd+pct(o.afterKm);return{mode:'next',km:o.afterKm,need:Math.ceil(Math.min(100,need)),over:need>100};}
+  if(o.after==='return'){
+    const full=o.socEnd+pct(drv);
+    if(full<=100)return{mode:'return',km:drv,need:Math.ceil(full)};
+    // can't do the whole way back: enough to reach the closest fast charger on the way home
+    const back=cands.length?cands.reduce((a,c)=>S[c.k].km>S[a.k].km?c:a):null;
+    const km=back?tot-S[back.k].km+back.off:drv,need=Math.min(100,o.socChg+pct(km));
+    return{mode:'return',km:drv,need:Math.ceil(need),partial:back?{name:back.site.name,km:Math.round(km)}:null,over:!back};}
+  return{mode:'charge',need:null};}
+
 // Forecast along the route at the hour you'll be there
 async function addWeather(S,departMs){
   const n=Math.min(12,Math.max(2,Math.ceil(S[S.length-1].km/40))),idx=[...new Set(Array.from({length:n},(_,i)=>Math.round(i*(S.length-1)/(n-1))))];
@@ -789,7 +812,12 @@ async function computeTrip({from,via,to,soc0,adj,exclude},say=()=>{}){
   say('Finding charge stops…');
   await new Promise(r=>setTimeout(r,20));
   const prof=energyProfile(S,car,o);
-  const P=plan(S,prof,cands,car,o);
+  const baseEnd=o.socEnd;
+  o.goal=arrivalGoal(S,prof,cands,car,o);
+  if(o.goal.need!=null&&o.goal.need>baseEnd){o.socEnd=o.goal.need;o.socMaxEnd=100;}
+  let P=plan(S,prof,cands,car,o);
+  // goal not reachable: back off until it is, and say so
+  if(!P.ok&&o.socEnd>baseEnd){for(let n=o.socEnd-10;;n-=10){o.socEnd=Math.max(baseEnd,n);P=plan(S,prof,cands,car,o);if(P.ok||o.socEnd===baseEnd)break;}o.goal.short=true;}
   let viaK=-1;if(via){let b=1e9;S.forEach((q,k)=>{const d=hav(q.lat,q.lon,via.lat,via.lon);if(d<b){b=d;viaK=k;}});}
   const trip={S,prof,P,car,o,via,viaK,x:{elevOk,wxOk,amenOk,temp,tempAuto,tot,cands}};saveTrip(trip);return trip;}
 async function run(){
@@ -837,7 +865,7 @@ function render(S,prof,P,car,o,x){
       <div class="r"><span class="soc">${Math.round(s.arrive)}%</span> → <span class="soc">${Math.round(s.depart)}%</span></div></li>`;
     prevK=n.k;prevSoc=s.depart;});
   const lastK=S.length-1;clock=new Date(clock.getTime()+(prof.T[lastK]-prof.T[prevK]+(P.stops.length?P.stops[P.stops.length-1].node.dT/2:0))*3600e3);
-  rows+=`<li><div class="pin e">B</div><div><div class="t">${esc(places.to.label)}</div><div class="m">Arrive ~${fmtClock(clock)}</div></div><div class="r"><span class="soc">${Math.round(P.endSoc)}%</span></div></li>`;
+  rows+=`<li><div class="pin e">B</div><div><div class="t">${esc(places.to.label)}</div><div class="m">Arrive ~${fmtClock(clock)}</div>${goalHtml(o,P,car,clock)}</div><div class="r"><span class="soc">${Math.round(P.endSoc)}%</span></div></li>`;
   out.innerHTML=`<div class="card"><h2>Your plan</h2>
     <div class="kpis">
       <div class="kpi"><b>${fmtH(P.totalH)}</b><span>total trip</span></div>
@@ -856,6 +884,15 @@ function render(S,prof,P,car,o,x){
   if(D)return;
   if(window.innerWidth<900)out.scrollIntoView({behavior:'smooth',block:'start'});}
 
+function goalHtml(o,P,car,arr){const g=o.goal;if(!g)return'';
+  if(g.short)return`<div class="goal"><b>You'd need ${g.need}% on arrival, but ${Math.round(P.endSoc)}% is the most this route allows.</b> Plan a charge at your destination or nearby.</div>`;
+  if(g.mode==='charge'){const kw=o.afterKw*.9,full=new Date(arr.getTime()+(100-P.endSoc)/100*car.kwh/kw*3600e3),to80=P.endSoc<80?new Date(arr.getTime()+(80-P.endSoc)/100*car.kwh/kw*3600e3):null;
+    return`<div class="goal">Plugged in at ${o.afterKw} kW: ${to80?`80% by ${fmtClock(to80)}, `:''}full by ${fmtClock(full)}${(full-arr)>14*36e5?' (more than one night)':''}.</div>`;}
+  if(g.mode==='next')return`<div class="goal">Arriving with ${Math.round(P.endSoc)}% covers the next ${Math.round(g.km)} km plus your ${Math.round(readOpts().socEnd)}% buffer.${g.over?' <b>That needs more than a full battery, so plan a charge there.</b>':''}</div>`;
+  if(g.mode==='return'){if(g.partial)return`<div class="goal">The whole way back needs more than a full battery. Arriving with ${Math.round(P.endSoc)}% gets you back to ${esc(g.partial.name)} (${g.partial.km} km) to charge on the way home.</div>`;
+    if(g.over)return'<div class="goal"><b>The trip back needs more than a full battery and there\'s no fast charger on the way. Plan a charge at your destination.</b></div>';
+    return`<div class="goal">Arriving with ${Math.round(P.endSoc)}% gets you all the way back (${Math.round(g.km)} km) without charging.</div>`;}
+  return'';}
 function wxTags(prof,x){const w=prof.wx;
   if(!w.has)return`<span class="tag">${x.tempAuto?'Forecast':'Set'} ${Math.round(x.temp)}°C</span>${x.wxOk===false?'<span class="tag w">Wind &amp; rain forecast unavailable</span>':''}`;
   const t=Math.round(w.tmin)===Math.round(w.tmax)?Math.round(w.tmin)+'°C':`${Math.round(w.tmin)}–${Math.round(w.tmax)}°C`;
