@@ -1148,13 +1148,20 @@ async function getRoute(pts){
   const j=await(await fetch(u)).json();if(j.code!=='Ok')throw new Error('Routing failed: '+(j.message||j.code));
   const steps=[];for(const leg of j.routes[0].legs)for(const s of leg.steps)steps.push({coords:s.geometry.coordinates,distance:s.distance,duration:s.duration,mode:s.mode});
   return steps;}
+// Elevation never changes, so every point is cached; re-plans of the same road cost nothing.
+const ekey=p=>p.lat.toFixed(3)+','+p.lon.toFixed(3);
+let ELEV=store.get('elevc',{});
 async function addElevation(S){
-  // one request of up to 100 points (Open-Meteo rate-limits per coordinate), interpolated along the route
-  const n=Math.min(100,S.length),idx=[...new Set(Array.from({length:n},(_,i)=>Math.round(i*(S.length-1)/Math.max(1,n-1))))];
-  const pts=idx.map(i=>S[i]);
-  const u=CFG.elev+'?latitude='+pts.map(p=>p.lat.toFixed(4)).join(',')+'&longitude='+pts.map(p=>p.lon.toFixed(4)).join(',');
-  const r=await fetch(u);const j=await r.json();if(!j.elevation)throw new Error(j.reason||'elevation');
-  const el=j.elevation.map(e=>Math.max(0,e||0));
+  const tot=S[S.length-1].km,n=Math.min(100,Math.max(12,Math.ceil(tot/5)));
+  const idx=[...new Set(Array.from({length:n},(_,i)=>Math.round(i*(S.length-1)/Math.max(1,n-1))))];
+  const miss=idx.filter(i=>ELEV[ekey(S[i])]==null);
+  if(miss.length){
+    const u=CFG.elev+'?latitude='+miss.map(i=>S[i].lat.toFixed(3)).join(',')+'&longitude='+miss.map(i=>S[i].lon.toFixed(3)).join(',');
+    const j=await(await fetch(u)).json();if(!j.elevation)throw new Error(j.reason||'elevation');
+    miss.forEach((i,k)=>ELEV[ekey(S[i])]=Math.max(0,Math.round(j.elevation[k]||0)));
+    const ks=Object.keys(ELEV);if(ks.length>6000)ks.slice(0,ks.length-6000).forEach(k=>delete ELEV[k]);
+    store.set('elevc',ELEV);}
+  const el=idx.map(i=>ELEV[ekey(S[i])]);
   for(let a=0;a<idx.length-1;a++){const i0=idx[a],i1=idx[a+1];for(let k=i0;k<=i1;k++)S[k].ele=el[a]+(el[a+1]-el[a])*(k-i0)/Math.max(1,i1-i0);}
   if(idx.length===1)S[0].ele=el[0];}
 // "Arrive ready": how much battery you need on arrival for what happens next
@@ -1172,20 +1179,30 @@ function arrivalGoal(S,prof,cands,car,o){
   return{mode:'charge',need:null};}
 
 // Forecast along the route at the hour you'll be there
+// Forecasts are cached per ~10 km cell for an hour, so changing settings doesn't re-download them.
+const wkey=p=>(Math.round(p.lat*10)/10).toFixed(1)+','+(Math.round(p.lon*10)/10).toFixed(1);
+let WXC=store.get('wxc',{});
 async function addWeather(S,departMs){
-  const n=Math.min(12,Math.max(2,Math.ceil(S[S.length-1].km/40))),idx=[...new Set(Array.from({length:n},(_,i)=>Math.round(i*(S.length-1)/(n-1))))];
-  const days=Math.min(7,Math.max(2,Math.ceil((departMs-Date.now())/864e5)+2));
-  const u=CFG.wx+'?latitude='+idx.map(i=>S[i].lat.toFixed(3)).join(',')+'&longitude='+idx.map(i=>S[i].lon.toFixed(3)).join(',')+
-    '&hourly=temperature_2m,precipitation,wind_speed_10m,wind_direction_10m&wind_speed_unit=kmh&timezone=UTC&timeformat=unixtime&forecast_days='+days;
-  const j=await(await fetch(u)).json();const arr=Array.isArray(j)?j:[j];if(!arr[0]||!arr[0].hourly)throw new Error(j.reason||'weather');
+  const tot=S[S.length-1].km,n=Math.min(10,Math.max(2,Math.ceil(tot/60))),idx=[...new Set(Array.from({length:n},(_,i)=>Math.round(i*(S.length-1)/(n-1))))];
   let t=0;const tk=[0];for(let k=1;k<S.length;k++){t+=(S[k].km-S[k-1].km)/Math.max(10,S[k].v);tk.push(t);}
+  const endTs=(departMs+t*3600e3)/1000+7200,now=Date.now();
+  const keys=idx.map(i=>wkey(S[i]));
+  const need=[...new Set(keys)].filter(k=>{const c=WXC[k];return!(c&&now-c.at<36e5&&c.time.length&&c.time[c.time.length-1]>=endTs);});
+  if(need.length){
+    const days=Math.min(7,Math.max(2,Math.ceil((departMs-now)/864e5)+2));
+    const u=CFG.wx+'?latitude='+need.map(k=>k.split(',')[0]).join(',')+'&longitude='+need.map(k=>k.split(',')[1]).join(',')+
+      '&hourly=temperature_2m,precipitation,wind_speed_10m,wind_direction_10m&wind_speed_unit=kmh&timezone=UTC&timeformat=unixtime&forecast_days='+days;
+    const j=await(await fetch(u)).json();const arr=Array.isArray(j)?j:[j];if(!arr[0]||!arr[0].hourly)throw new Error(j.reason||'weather');
+    need.forEach((k,m)=>{const h=arr[m].hourly;WXC[k]={at:now,time:h.time,t:h.temperature_2m,pr:h.precipitation,ws:h.wind_speed_10m,wd:h.wind_direction_10m};});
+    for(const k of Object.keys(WXC))if(now-WXC[k].at>6*36e5)delete WXC[k];
+    try{store.set('wxc',WXC);}catch(e){}}
   let wi=0;
   for(let k=0;k<S.length;k++){
     while(wi<idx.length-1&&Math.abs(idx[wi+1]-k)<=Math.abs(idx[wi]-k))wi++;
-    const h=arr[wi].hourly,ts=(departMs+tk[k]*3600e3)/1000;
+    const h=WXC[keys[wi]],ts=(departMs+tk[k]*3600e3)/1000;if(!h){delete S[k].wx;continue;}
     let hi=h.time.findIndex(x=>x>ts);hi=hi<=0?0:hi-1;
-    S[k].wx={t:h.temperature_2m[hi],ws:h.wind_speed_10m[hi]||0,wd:h.wind_direction_10m[hi]||0,pr:h.precipitation[hi]||0};
-    if(S[k].wx.t==null){delete S[k].wx;}}}
+    S[k].wx={t:h.t[hi],ws:h.ws[hi]||0,wd:h.wd[hi]||0,pr:h.pr[hi]||0};
+    if(S[k].wx.t==null)delete S[k].wx;}}
 // Food, toilets, shops and playgrounds within a short walk of each charger (OpenStreetMap via Overpass)
 const AMEN_K='cafe|restaurant|fast_food|pub|bakery|ice_cream|toilets|supermarket|convenience|playground';
 async function addAmenities(cands){
@@ -1252,7 +1269,8 @@ async function computeTrip({from,via,to,soc0,adj,exclude},say=()=>{}){
   const S=resample(track,Math.max(1,tot/400));
   say('Elevation & weather…');
   let elevOk=true,wxOk=true;
-  await Promise.all([addElevation(S).catch(()=>{elevOk=false;}),addWeather(S,o.depart).catch(()=>{wxOk=false;})]);
+  let limitHit=false;const lim=e=>{if(/limit/i.test(e&&e.message||''))limitHit=true;};
+  await Promise.all([addElevation(S).catch(e=>{elevOk=false;lim(e);}),addWeather(S,o.depart).catch(e=>{wxOk=false;lim(e);})]);
   let temp=o.tempOverride,tempAuto=false;
   if(temp==null){if(wxOk){const ts=S.filter(p=>p.wx).map(p=>p.wx.t);temp=ts.reduce((a,b)=>a+b,0)/Math.max(1,ts.length);tempAuto=true;}
     else{try{temp=await getTemp(S[Math.floor(S.length/2)]);tempAuto=true;}catch(e){}}}
@@ -1272,7 +1290,7 @@ async function computeTrip({from,via,to,soc0,adj,exclude},say=()=>{}){
   // goal not reachable: back off until it is, and say so
   if(!P.ok&&o.socEnd>baseEnd){for(let n=o.socEnd-10;;n-=10){o.socEnd=Math.max(baseEnd,n);P=plan(S,prof,cands,car,o);if(P.ok||o.socEnd===baseEnd)break;}o.goal.short=true;}
   let viaK=-1;if(via){let b=1e9;S.forEach((q,k)=>{const d=hav(q.lat,q.lon,via.lat,via.lon);if(d<b){b=d;viaK=k;}});}
-  const trip={S,prof,P,car,o,via,viaK,x:{elevOk,wxOk,amenOk,temp,tempAuto,tot,cands}};saveTrip(trip);return trip;}
+  const trip={S,prof,P,car,o,via,viaK,x:{elevOk,wxOk,amenOk,limitHit,temp,tempAuto,tot,cands}};saveTrip(trip);return trip;}
 let planning=false,planAgain=false;
 async function run(){
   if(!places.to)return;
@@ -1340,7 +1358,7 @@ function render(S,prof,P,car,o,x){
     <p class="note" style="margin:8px 0 0">Plus about ${money(Math.max(0,used-chgKwh)/.9*TARIFF.home)} of home power for the battery you start with (at ${money(TARIFF.home,2)}/kWh).</p>
     <button class="go" id="drive-go" type="button">Start driving</button>
     <div class="fig"><svg id="chart" aria-label="Battery and elevation along the route"></svg></div>
-    <p class="note" style="margin:4px 0 0">${wxTags(prof,x)}${x.elevOk?'<span class="tag">Elevation included</span>':'<span class="tag w">Elevation unavailable, assumed flat</span>'}${ferryNote}</p>
+    <p class="note" style="margin:4px 0 0">${wxTags(prof,x)}${x.elevOk?'<span class="tag">Elevation included</span>':'<span class="tag w">Elevation unavailable, assumed flat</span>'}${x.limitHit?'<span class="tag w">Weather service busy for this hour, try again later</span>':''}${ferryNote}</p>
     <ul class="leg">${rows}</ul>
     <p class="note">Estimates only. Check charger status before you rely on it; EVRoam shows operator-reported status.${'serviceWorker' in navigator?' Saved for offline use.':''}</p></div>`;
   drawChart(S,prof,P,car,o);
@@ -1602,7 +1620,7 @@ if(!VIEW){const lt=store.get('lastTrip',null);
     places=lt.places;['from','via','to'].forEach(f=>{if(places[f])places[f].label=fixLabel(places[f].label);$(f).value=places[f]?places[f].label:'';});syncVia();
     TRIP=lt.trip;try{drawRoute(TRIP.S,TRIP.P);render(TRIP.S,TRIP.prof,TRIP.P,TRIP.car,TRIP.o,TRIP.x);
       $('msg').innerHTML=`<p class="note" style="margin:8px 0 0">Showing your last plan from ${new Date(lt.saved).toLocaleString('en-NZ',{weekday:'short',hour:'numeric',minute:'2-digit'})}. Plan again for fresh charger and weather data.</p>`;}catch(e){TRIP=null;}}}
-const APP_VERSION='8 Dec 2026, 9:43 pm';$('appVer').textContent=APP_VERSION;
+const APP_VERSION='8 Dec 2026, 9:51 pm';$('appVer').textContent=APP_VERSION;
 // updates: check for a new version on open and whenever the app comes back to the foreground
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{

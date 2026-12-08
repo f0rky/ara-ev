@@ -1,5 +1,5 @@
 // Ara EV service worker: app shell offline, map tiles you've viewed cached, live data always from the network.
-const SHELL='araev-shell-v11',TILES='araev-tiles',FONTS='araev-fonts',MAX_TILES=3000;
+const SHELL='araev-shell-v12',TILES='araev-tiles',FONTS='araev-fonts',MAX_TILES=3000;
 const CORE=['./','./index.html','./manifest.webmanifest','./icon-192.png','./apple-touch-icon.png',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'];
