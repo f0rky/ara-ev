@@ -241,7 +241,7 @@ const CFG={
   evroam:'https://services.arcgis.com/CXBb7LAjgIIdcsPt/ArcGIS/rest/services/EV_Roam_charging_stations/FeatureServer/0/query',
   elev:'https://api.open-meteo.com/v1/elevation',
   wx:'https://api.open-meteo.com/v1/forecast',
-  overpass:'https://overpass-api.de/api/interpreter',
+  overpass:['https://overpass-api.de/api/interpreter','https://overpass.openstreetmap.fr/api/interpreter','https://z.overpass-api.de/api/interpreter'],
   stopOverheadMin:4
 };
 
@@ -717,14 +717,22 @@ async function addAmenities(cands){
   const need=cands.filter(c=>{const e=cache[c.site.id];return!(e&&now-e.t<7*864e5);}).slice(0,150);
   if(need.length){
     const q='[out:json][timeout:25];('+need.map(c=>`nwr(around:350,${c.site.lat.toFixed(5)},${c.site.lon.toFixed(5)})[~"^(amenity|shop|leisure)$"~"^(${AMEN_K})$"];`).join('')+');out center tags;';
-    const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),20000);
-    const r=await fetch(CFG.overpass,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl.signal});clearTimeout(tm);
-    const j=await r.json();
+    const j=await overpass(q);
     const els=(j.elements||[]).map(e=>({lat:e.lat??e.center?.lat,lon:e.lon??e.center?.lon,k:e.tags.amenity||e.tags.shop||e.tags.leisure,n:(e.tags.name||'').slice(0,40),o:(e.tags.opening_hours||'').slice(0,90)})).filter(e=>e.lat!=null&&new RegExp('^('+AMEN_K+')$').test(e.k));
     for(const c of need)cache[c.site.id]={t:now,l:els.map(e=>({k:e.k,n:e.n,o:e.o,d:Math.round(hav(c.site.lat,c.site.lon,e.lat,e.lon)*1000)})).filter(e=>e.d<=350).sort((a,b)=>a.d-b.d).slice(0,15)};
     const keys=Object.keys(cache);if(keys.length>300)keys.sort((a,b)=>cache[a].t-cache[b].t).slice(0,keys.length-300).forEach(k=>delete cache[k]);
     store.set('amen',cache);}
   for(const c of cands)c.site.amen=cache[c.site.id]?cache[c.site.id].l:null;}
+// Overpass with failover: public servers are often busy, so try each in turn and remember the one that worked
+let ovPref=0;
+async function overpass(q){
+  const eps=CFG.overpass;let lastErr;
+  for(let n=0;n<eps.length;n++){const i=(ovPref+n)%eps.length;
+    const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),12000);
+    try{const r=await fetch(eps[i],{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl.signal});
+      const j=await r.json();if(!j||!Array.isArray(j.elements))throw new Error('bad reply');ovPref=i;return j;}
+    catch(e){lastErr=e;}finally{clearTimeout(tm);}}
+  throw lastErr||new Error('Overpass unavailable');}
 // OSM opening_hours at a given time: true/false, or null if not understood
 function ohOpen(oh,d){
   if(!oh)return null;oh=oh.trim();if(oh==='24/7')return true;
@@ -793,6 +801,8 @@ async function run(){
     TRIP=await computeTrip({from:places.from,via:places.via,to:places.to},say);
     drawRoute(TRIP.S,TRIP.P);
     render(TRIP.S,TRIP.prof,TRIP.P,TRIP.car,TRIP.o,TRIP.x);
+    if(!TRIP.x.amenOk&&TRIP.P.ok&&TRIP.P.stops.length){const t=TRIP;
+      setTimeout(async()=>{try{await addAmenities(t.P.stops.map(s=>({site:s.node.site})));if(TRIP===t&&!D){t.x.amenOk=true;saveTrip(t);render(t.S,t.prof,t.P,t.car,t.o,t.x);}}catch(e){}},4000);}
   }catch(e){$('msg').innerHTML=`<div class="err">${esc(e.message||e)}</div>`;}
   finally{btn.disabled=false;btn.textContent='Plan route';}}
 
