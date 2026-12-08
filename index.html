@@ -243,7 +243,7 @@ details.am{margin-top:4px}details.am summary{min-height:30px;font-weight:400}det
 /* Drive mode. Portrait: full-screen map with a top "next charge" card and a slim bottom bar (Apple Maps style).
    Landscape / Tesla: detail panel left, map right. */
 #drive{position:fixed;inset:0;z-index:3000;background:#000;color:#f2f6fc;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;--glass:rgba(18,22,30,.86)}
-#dvMapSlot{position:absolute;inset:0}#dvMapSlot #map{position:absolute;inset:0;height:100%;min-height:0}
+#dvMapSlot{position:absolute;inset:0;z-index:0;isolation:isolate}#dvMapSlot #map{position:absolute;inset:0;height:100%;min-height:0}
 #drive .leaflet-bottom{bottom:calc(var(--sab) + var(--botH,150px))}#drive .leaflet-control-attribution{font-size:9px}
 #drive .leaflet-top{top:calc(var(--sat) + var(--topH,170px))}
 .dv-panel{display:contents}
@@ -288,6 +288,7 @@ b.good{color:#6be39a}b.warn{color:#ffc72c}b.bad{color:#ff6b6b}
   .dv-card,.dv-bottom{box-shadow:none;background:#151b26;-webkit-backdrop-filter:none;backdrop-filter:none}
   .dv-bottom .dv-more{display:block}.dv-chev{display:none}.dv-sum{cursor:default;grid-template-columns:auto minmax(0,1fr)}
   .dv-next{white-space:normal}.dv-sub{white-space:normal}
+  .dv-stats b{font-size:24px}.dv-sum b{font-size:22px}
   #drive .leaflet-top{top:var(--sat)}#drive .leaflet-bottom{bottom:var(--sab)}
   #dvFollow{bottom:calc(var(--sab) + 18px)}
 }
