@@ -607,29 +607,42 @@ sBody.addEventListener('touchmove',e=>{if(!tb)return;const y=e.touches[0].client
   if(!tb.on){if((dy>8&&sBody.scrollTop<=0&&detent!=='peek')||(dy<-8&&detent!=='full')){tb.on=true;dStart(y);}else if(Math.abs(dy)>8){tb=null;return;}else return;}
   e.preventDefault();dMove(y);},{passive:false});
 sBody.addEventListener('touchend',e=>{if(tb&&tb.on)dEnd(e.changedTouches[0].clientY);tb=null;});
-// ---- Keyboard: keep the sheet sitting on top of the iOS keyboard and the field you're typing in at the top ----
+// ---- Keyboard (iOS) ----
+// iOS decides whether to pan the page at the moment a field is focused. So on a tap we first open the sheet
+// and put the field at the top (no animation), then focus it ourselves. With the field already visible,
+// iOS has nothing to scroll; when the keyboard is up the sheet just shortens to sit on top of it.
 const vv=window.visualViewport;let focusEl=null;
-function textField(el){return el&&el.matches&&el.matches('input:not([type=range]):not([type=checkbox]):not([type=datetime-local]),textarea');}
-function showField(){if(!focusEl||!isSheet())return;
-  const row=focusEl.closest('.srow,.locrow')||focusEl;
+function textField(el){return !!(el&&el.matches&&el.matches('input:not([type=range]):not([type=checkbox]):not([type=datetime-local]),textarea'));}
+const satPx=()=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat'))||0;
+function prepareField(el){
+  if(!isSheet())return;
+  sheet.classList.add('dragging');setDetent('full');
+  const row=el.closest('.srow,.locrow')||el;
   const top=row.getBoundingClientRect().top-sBody.getBoundingClientRect().top;
-  sBody.scrollTop+=top-10;}
+  if(Math.abs(top-10)>4)sBody.scrollTop+=top-10;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!kbOpen)sheet.classList.remove('dragging');}));}
 function fitKeyboard(){
-  if(!vv||!isSheet()){sheet.style.height='';sheet.style.bottom='';return;}
-  const kb=Math.max(0,innerHeight-vv.height-vv.offsetTop);const open=kb>80&&textField(document.activeElement);
-  if(open){kbOpen=true;sheet.classList.add('dragging');sheet.style.bottom=kb+'px';sheet.style.height=Math.round(vv.height-Math.max(8,parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat'))||0)-4)+'px';sheet.style.transform='translateY(0px)';}
-  else if(kbOpen){kbOpen=false;sheet.style.bottom='';sheet.style.height='';setDetent(detent);requestAnimationFrame(()=>sheet.classList.remove('dragging'));}
-  // iOS pans the page under a fixed layout when the keyboard opens; pin it back
-  if(window.scrollY||document.documentElement.scrollTop){window.scrollTo(0,0);}
-  if(open)showField();}
+  if(!vv||!isSheet())return;
+  if(vv.offsetTop>0||window.scrollY)window.scrollTo(0,0);
+  const kb=Math.max(0,innerHeight-vv.height-vv.offsetTop),open=kb>80&&textField(document.activeElement);
+  if(open){if(!kbOpen){kbOpen=true;sheet.classList.add('dragging');sheet.style.transform='translateY(0px)';}
+    sheet.style.bottom=kb+'px';sheet.style.height=Math.round(innerHeight-kb-satPx()-10)+'px';
+    // only nudge if the field somehow ended up out of view
+    if(focusEl){const r=focusEl.getBoundingClientRect(),sb=sBody.getBoundingClientRect();if(r.top<sb.top||r.bottom>sb.bottom)prepareField(focusEl);}}
+  else if(kbOpen){kbOpen=false;sheet.style.bottom='';sheet.style.height='';setDetent(detent);requestAnimationFrame(()=>sheet.classList.remove('dragging'));}}
 if(vv){vv.addEventListener('resize',fitKeyboard);vv.addEventListener('scroll',fitKeyboard);}
+// tap on a field: move first, then focus (inside the same touch so iOS still opens the keyboard)
+let tapT=null;
+sBody.addEventListener('touchstart',e=>{const el=e.target;tapT=textField(el)&&isSheet()&&document.activeElement!==el?{el,x:e.touches[0].clientX,y:e.touches[0].clientY}:null;},{passive:true});
+sBody.addEventListener('touchend',e=>{
+  if(!tapT)return;const t=e.changedTouches[0],moved=Math.hypot(t.clientX-tapT.x,t.clientY-tapT.y)>10,el=tapT.el;tapT=null;
+  if(moved||e.target!==el)return;
+  e.preventDefault();prepareField(el);focusEl=el;el.focus({preventScroll:true});
+  try{const n=el.value.length;el.setSelectionRange(n,n);}catch(_){}},{passive:false});
+// focus that didn't come from a tap (keyboard ‹ › arrows, "Add a stop"): keep the field in view
 sBody.addEventListener('focusin',e=>{if(!isSheet()||!textField(e.target))return;focusEl=e.target;
-  if(detent!=='full')setDetent('full');
-  // run again once the keyboard has finished animating in
-  [60,350,650].forEach(t=>setTimeout(()=>{if(document.activeElement===focusEl){fitKeyboard();showField();}},t));});
-sBody.addEventListener('focusout',()=>setTimeout(()=>{if(!textField(document.activeElement)){focusEl=null;fitKeyboard();}},120));
-// keep a scrolled-to field steady while suggestions load beneath it
-['from-s','via-s','to-s'].forEach(id=>new MutationObserver(()=>{if(kbOpen&&focusEl)showField();}).observe($(id),{childList:true}));
+  const r=e.target.getBoundingClientRect();if(detent!=='full'||r.top<sBody.getBoundingClientRect().top||r.bottom>innerHeight*.45)prepareField(e.target);});
+sBody.addEventListener('focusout',()=>setTimeout(()=>{if(!textField(document.activeElement)){focusEl=null;fitKeyboard();}},150));
 mq.addEventListener('change',()=>setDetent(detent));addEventListener('resize',()=>{if(!drg&&!kbOpen)setDetent(detent);});
 const NZB=L.latLngBounds([[-47.2,166.6],[-34.4,178.6]]);
 requestAnimationFrame(()=>{setDetent('mid');if(isSheet())setTimeout(()=>{if(!(typeof TRIP!=='undefined'&&TRIP))fitView(NZB);},400);});
@@ -738,7 +751,7 @@ $('here').onclick=async()=>{const b=$('here');b.disabled=true;$('from').value='F
 
 // ---- Stop on the way, swap ----
 function syncVia(){$('viaRow').hidden=!places.via&&!$('viaRow').dataset.open;$('addVia').hidden=!$('viaRow').hidden;}
-$('addVia').onclick=()=>{$('viaRow').dataset.open=1;syncVia();$('via').focus();};
+$('addVia').onclick=()=>{$('viaRow').dataset.open=1;syncVia();prepareField($('via'));$('via').focus({preventScroll:true});};
 $('viaX').onclick=()=>{delete $('viaRow').dataset.open;setPlace('via',null);syncVia();autoPlan();};
 $('swap').onclick=async()=>{let a=places.from;if(!a){try{a=await getHere();}catch(e){$('msg').innerHTML=`<div class="err">${esc(e.message)}</div>`;return;}}
   const b=places.to;setPlace('from',b||null);setPlace('to',a);autoPlan();};
