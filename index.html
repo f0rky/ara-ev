@@ -916,7 +916,7 @@ function syncForCar(){const c=CARS[+carSel.value];const t=c?`for ${short(c)}`:''
 function baseOptions(sel){return CARS.map((c,i)=>c&&i<GBASE&&c.name!=='Custom'?`<option value="${i}"${i===sel?' selected':''}>${esc(c.name)}</option>`:'').join('');}
 function renderGarage(){const g=store.get('myCars',[]);
   $('garage').innerHTML=g.map((v,k)=>`<div class="gv${String(v.idx)===carSel.value?' on':''}">
-    <button type="button" class="gv-main" data-use="${v.idx}"><b>${esc(v.name)}</b><span>${v.plate?`<em class="plate">${esc(v.plate)}</em>`:''}${esc(CARS[v.base]?'Specs: '+CARS[v.base].name:'')}</span></button>
+    <button type="button" class="gv-main" data-use="${v.idx}"><b>${esc(v.name)}</b><span>${v.plate?`<em class="plate">${esc(v.plate)}</em>`:''}${esc(CARS[v.base]&&CARS[v.base].name!==v.name?'Specs: '+CARS[v.base].name:(v.info&&v.info.vin?'VIN '+v.info.vin:''))}</span></button>
     <button type="button" class="gv-ed" data-ed="${k}">Edit</button>
     <div class="gv-form" id="gf${k}" hidden>
       <label for="gn${k}">Name</label><input id="gn${k}" value="${esc(v.name)}" maxlength="40">
