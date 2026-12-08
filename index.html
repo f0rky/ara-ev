@@ -240,56 +240,84 @@ details.am{margin-top:4px}details.am summary{min-height:30px;font-weight:400}det
 
 <div id="drive" hidden>
 <style>
-#drive{position:fixed;inset:0;z-index:3000;background:#0a0f18;color:#f2f6fc;display:grid;grid-template-rows:auto minmax(0,1fr);font-family:-apple-system,system-ui,sans-serif}
-#drive[hidden]{display:none}
-.dv-info{padding:calc(var(--sat) + 10px) 16px 14px;overflow:auto;max-height:62vh}
-#dvMapSlot{position:relative;min-height:0}#dvMapSlot .leaflet-bottom{bottom:var(--sab)}#dvMapSlot #map{position:absolute;inset:0;height:100%;min-height:0}
-@media (min-width:760px) and (min-aspect-ratio:1/1){#drive{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(340px,42%) minmax(0,1fr)}.dv-info{max-height:none}}
-.dv-top{display:flex;align-items:center;gap:10px}.dv-top button{margin-left:auto}
-#drive button{background:#1b2638;color:#f2f6fc;border:1px solid #2c3b55;min-height:52px;font-size:17px;border-radius:10px;padding:8px 14px;font-weight:600}
-.dv-gps{font-size:14px;color:#8fe3a8}.dv-gps.bad{color:#ffc72c}
-.dv-lbl{font-size:15px;color:#9fb2cc;margin-top:12px}
-.dv-next{font-size:clamp(26px,4.2vw,40px);font-weight:800;line-height:1.08;text-wrap:balance}
-.dv-sub{font-size:15px;color:#9fb2cc;margin-top:4px}
-.dv-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
-.dv-grid div,.dv-now div{background:#131c2b;border-radius:12px;padding:10px 12px}
-.dv-grid b,.dv-now b{display:block;font-size:clamp(26px,4vw,38px);font-weight:800;line-height:1.05;white-space:nowrap}
-.dv-grid span,.dv-now span{font-size:13px;color:#9fb2cc}
-.dv-now{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+/* Drive mode. Portrait: full-screen map with a top "next charge" card and a slim bottom bar (Apple Maps style).
+   Landscape / Tesla: detail panel left, map right. */
+#drive{position:fixed;inset:0;z-index:3000;background:#000;color:#f2f6fc;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;--glass:rgba(18,22,30,.86)}
+#dvMapSlot{position:absolute;inset:0}#dvMapSlot #map{position:absolute;inset:0;height:100%;min-height:0}
+#drive .leaflet-bottom{bottom:calc(var(--sab) + var(--botH,150px))}#drive .leaflet-control-attribution{font-size:9px}
+#drive .leaflet-top{top:calc(var(--sat) + var(--topH,170px))}
+.dv-panel{display:contents}
+.dv-top{position:absolute;top:calc(var(--sat) + 8px);left:10px;right:10px;z-index:5}
+.dv-card,.dv-bottom{background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);border-radius:20px;box-shadow:0 6px 24px #0006}
+.dv-card{padding:12px 16px 12px}
+.dv-row1{display:flex;align-items:center;gap:8px;font-size:14px;color:#a9b6c9}.dv-gps{margin-left:auto;color:#8fe3a8;font-size:13px}.dv-gps.bad{color:#ffc72c}
+.dv-next{font-size:clamp(22px,6vw,30px);font-weight:700;line-height:1.1;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dv-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+.dv-stats b{display:block;font-size:clamp(22px,6.4vw,32px);font-weight:700;line-height:1;white-space:nowrap}
+.dv-stats span,.dv-sum span{font-size:12px;color:#a9b6c9}
+.dv-sub{font-size:13px;color:#a9b6c9;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 b.good{color:#6be39a}b.warn{color:#ffc72c}b.bad{color:#ff6b6b}
-.dv-btns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
-@media(max-width:420px){.dv-btns{grid-template-columns:repeat(2,minmax(0,1fr))}}
-#dvShare[aria-pressed=true]{background:#1a8f4c;border-color:#1a8f4c}
-#dvFollow[aria-pressed=true]{background:#0b4ea2;border-color:#0b4ea2}
-.dv-alert{background:#3a2a05;border:1px solid #ffc72c;border-radius:10px;padding:10px 12px;margin-top:10px;font-size:15px}
-.dv-list{list-style:none;padding:0;margin:12px 0 0}.dv-list li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #223047;font-size:15px}.dv-list span{color:#9fb2cc;white-space:nowrap}
-.dv-foot{font-size:12px;color:#7c8ea8;margin-top:8px}
-.dv-pad{position:fixed;inset:0;background:#000b;display:grid;place-items:center;z-index:3100}.dv-pad[hidden]{display:none}
-.dv-pad form{background:#131c2b;border-radius:16px;padding:18px;width:min(360px,92vw)}
-.dv-pad input{font-size:44px;text-align:center;font-weight:800;background:#0a0f18;color:#fff;border:1px solid #2c3b55;min-height:72px}
+.dv-alert{background:#3a2a05f2;border:1px solid #ffc72c;border-radius:14px;padding:10px 12px;margin-top:8px;font-size:15px}
+.dv-alert button{min-height:40px!important;font-size:15px!important;margin-top:6px}
+.dv-bottom{position:absolute;left:10px;right:10px;bottom:calc(var(--sab) + 8px);z-index:5;padding:8px 10px 10px}
+.dv-sum{display:grid;grid-template-columns:auto minmax(0,1fr) 40px;gap:14px;align-items:center;padding:2px 6px 8px;cursor:pointer}
+.dv-sum b{display:block;font-size:24px;font-weight:700;line-height:1.05;white-space:nowrap}
+.dv-sum .dd{overflow:hidden}.dv-sum .dd span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dv-chev{width:36px;height:36px;border-radius:18px;background:#ffffff14;display:grid;place-items:center;color:#cfd8e6;transition:transform .2s}
+.dv-bottom.open .dv-chev{transform:rotate(180deg)}
+.dv-more{display:none;max-height:34vh;overflow:auto;padding:0 6px}.dv-bottom.open .dv-more{display:block}
+.dv-list{list-style:none;padding:0;margin:0}.dv-list li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #ffffff1a;font-size:15px}.dv-list span{color:#a9b6c9;white-space:nowrap}
+.dv-foot{font-size:12px;color:#8c9ab0;margin:6px 0 4px}
+.dv-btns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#drive button{background:#ffffff14;color:#f2f6fc;border:0;min-height:48px;font-size:16px;border-radius:14px;padding:6px 8px;font-weight:600}
+#drive #dvExit{background:#d62f2f;color:#fff}
+#dvShare[aria-pressed=true]{background:#1a8f4c!important}
+#dvFollow{position:absolute;right:14px;bottom:calc(var(--sab) + var(--botH,150px) + 14px);z-index:6;width:50px;height:50px;min-height:0!important;border-radius:25px!important;padding:0!important;display:grid;place-items:center;background:var(--glass)!important;color:#5b9dff!important;box-shadow:0 4px 14px #0006;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.car-ic{width:34px;height:34px;display:grid;place-items:center}
+.dv-pad{position:fixed;inset:0;background:#000b;display:grid;place-items:center;z-index:3100}
+.dv-pad form{background:#151b26;border-radius:20px;padding:18px;width:min(360px,92vw)}
+.dv-pad input{font-size:44px;text-align:center;font-weight:700;background:#0b0f16;color:#fff;border:0;min-height:72px;border-radius:14px}
 .dv-pad .q{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
-.dv-pad .a{display:grid;grid-template-columns:1fr 1fr;gap:8px}.dv-pad .a button[type=submit]{background:#0b4ea2!important;border-color:#0b4ea2!important}
+.dv-pad .a{display:grid;grid-template-columns:1fr 1fr;gap:8px}.dv-pad .a button[type=submit]{background:#0b4ea2!important}.car-ic svg{transition:transform .4s;filter:drop-shadow(0 2px 4px #0008)}
+/* landscape: detail panel on the left */
+@media (min-aspect-ratio:1/1) and (min-width:640px){
+  #drive{display:grid;grid-template-columns:minmax(330px,38%) minmax(0,1fr)}
+  #dvMapSlot{position:relative;grid-column:2;grid-row:1}
+  .dv-panel{display:flex;flex-direction:column;gap:10px;grid-column:1;grid-row:1;overflow:auto;padding:calc(var(--sat) + 10px) 12px calc(var(--sab) + 10px) max(12px,env(safe-area-inset-left));background:#0b0f16}
+  .dv-top,.dv-bottom{position:static}
+  .dv-card,.dv-bottom{box-shadow:none;background:#151b26;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .dv-bottom .dv-more{display:block}.dv-chev{display:none}.dv-sum{cursor:default;grid-template-columns:auto minmax(0,1fr)}
+  .dv-next{white-space:normal}.dv-sub{white-space:normal}
+  #drive .leaflet-top{top:var(--sat)}#drive .leaflet-bottom{bottom:var(--sab)}
+  #dvFollow{bottom:calc(var(--sab) + 18px)}
+}
 </style>
-  <div class="dv-info">
-    <div class="dv-top"><span id="dvGps" class="dv-gps">Waiting for GPS…</span><button id="dvExit" type="button">Exit</button></div>
-    <div id="dvAlert" class="dv-alert" hidden></div>
-    <div class="dv-lbl" id="dvNextLbl">Next charge</div>
-    <div class="dv-next" id="dvNext">–</div>
-    <div class="dv-sub" id="dvNextSub"></div>
-    <div class="dv-grid">
-      <div><b id="dvDist">–</b><span>to go</span></div>
-      <div><b id="dvEta">–</b><span>arrive</span></div>
-      <div><b id="dvArr">–</b><span>battery there</span></div>
-    </div>
-    <div class="dv-now">
-      <div><b id="dvSoc">–</b><span>battery now (est.)</span></div>
-      <div><b id="dvDest">–</b><span id="dvDestLbl">arrive destination</span></div>
-    </div>
-    <div class="dv-btns"><button id="dvSet" type="button">Battery %</button><button id="dvReplan" type="button">Re-plan</button><button id="dvFollow" type="button" aria-pressed="true">Following</button><button id="dvShare" type="button" aria-pressed="false">Share</button></div>
-    <ol class="dv-list" id="dvList"></ol>
-    <div class="dv-foot"><span id="dvFactor"></span> <span id="dvWatch"></span></div>
-  </div>
   <div id="dvMapSlot"></div>
+  <div class="dv-panel">
+    <div class="dv-top" id="dvTop">
+      <div class="dv-card">
+        <div class="dv-row1"><span id="dvNextLbl">Next charge</span><span id="dvGps" class="dv-gps">Waiting for GPS…</span></div>
+        <div class="dv-next" id="dvNext">–</div>
+        <div class="dv-stats">
+          <div><b id="dvDist">–</b><span>to go</span></div>
+          <div><b id="dvEta">–</b><span>arrive</span></div>
+          <div><b id="dvArr">–</b><span>battery there</span></div>
+        </div>
+        <div class="dv-sub" id="dvNextSub"></div>
+      </div>
+      <div id="dvAlert" class="dv-alert" hidden></div>
+    </div>
+    <div class="dv-bottom" id="dvBottom">
+      <div class="dv-sum" id="dvSum" role="button" tabindex="0" aria-expanded="false" aria-label="Show more trip details">
+        <div><b id="dvSoc">–</b><span>battery now</span></div>
+        <div class="dd"><b id="dvDest">–</b><span id="dvDestLbl">arrive</span></div>
+        <span class="dv-chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></span>
+      </div>
+      <div class="dv-more"><ol class="dv-list" id="dvList"></ol><div class="dv-foot"><span id="dvFactor"></span> <span id="dvWatch"></span></div></div>
+      <div class="dv-btns"><button id="dvSet" type="button">Battery</button><button id="dvReplan" type="button">Re-plan</button><button id="dvShare" type="button" aria-pressed="false">Share</button><button id="dvExit" type="button">End</button></div>
+    </div>
+  </div>
+  <button id="dvFollow" type="button" aria-label="Re-centre on my position" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7 2.5 2.5 7z"/></svg></button>
   <div id="dvPad" class="dv-pad" hidden><form id="dvPadForm">
     <label for="dvPadIn" style="color:#9fb2cc;font-size:15px;margin:0 0 8px">Battery shown in the car (%)</label>
     <input id="dvPadIn" type="number" inputmode="numeric" min="0" max="100">
@@ -297,7 +325,6 @@ b.good{color:#6be39a}b.warn{color:#ffc72c}b.bad{color:#ff6b6b}
     <div class="a"><button type="button" id="dvPadCancel">Cancel</button><button type="submit">Set</button></div>
   </form></div>
 </div>
-
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 
 <!-- ===== Core: data + energy model + planner (no DOM) ===== -->
@@ -1125,10 +1152,10 @@ function startDrive(){
   D={kmDone:0,cal:false,share:null,shareT:null,startFrom:places.from,k:0,anchor:{k:0,soc:TRIP.o.soc0},factor:1,follow:true,offCount:0,lastReplan:0,exclude:new Set(),passed:new Set(),pos:null,watch:null,sim:null,timer:null,wake:null,busy:false,alertT:null};
   $('drive').hidden=false;document.body.style.overflow='hidden';
   $('dvMapSlot').appendChild($('map'));setTimeout(()=>map.invalidateSize(),50);
-  posMk=L.circleMarker([TRIP.S[0].lat,TRIP.S[0].lon],{radius:9,color:'#fff',weight:3,fillColor:'#2f80ff',fillOpacity:1}).addTo(map);
-  setFollow(true);
-  if(SIM){let i=0;const S=TRIP.S,st=Math.max(1,Math.round(1.5/(S[1].km-S[0].km||1)));D.sim=setInterval(()=>{i=Math.min(S.length-1,i+st);onFix(S[i].lat,S[i].lon,5);},1000);}
-  else if(navigator.geolocation){D.watch=navigator.geolocation.watchPosition(p=>onFix(p.coords.latitude,p.coords.longitude,p.coords.accuracy),
+  posMk=L.marker([TRIP.S[0].lat,TRIP.S[0].lon],{icon:carIcon(),zIndexOffset:1000,interactive:false}).addTo(map);
+  setTimeout(()=>{measureDrive();map.setZoom(15,{animate:false});setFollow(true);},80);
+  if(SIM){let i=0;const S=TRIP.S,st=Math.max(1,Math.round(1.5/(S[1].km-S[0].km||1)));D.sim=setInterval(()=>{const j=Math.min(S.length-1,i+st);onFix(S[j].lat,S[j].lon,5,bearing(S[i],S[j]),27);i=j;},1000);}
+  else if(navigator.geolocation){D.watch=navigator.geolocation.watchPosition(p=>onFix(p.coords.latitude,p.coords.longitude,p.coords.accuracy,p.coords.heading,p.coords.speed),
     e=>{$('dvGps').textContent=e.code===1?'Location blocked':'No GPS fix';$('dvGps').className='dv-gps bad';},{enableHighAccuracy:true,maximumAge:5000,timeout:30000});}
   else $('dvGps').textContent='No GPS in this browser';
   D.timer=setInterval(checkChargers,180000);setTimeout(checkChargers,8000);
@@ -1139,24 +1166,38 @@ function stopDrive(){
   if(!D)return;logTrip();if(D.share){publish({t:'end'});clearInterval(D.shareT);}
   if(D.watch!=null)navigator.geolocation.clearWatch(D.watch);clearInterval(D.sim);clearInterval(D.timer);
   try{D.wake&&D.wake.release();}catch(e){}
-  D=null;if(posMk){map.removeLayer(posMk);posMk=null;}
+  D=null;if(posMk){map.removeLayer(posMk);posMk=null;}$('dvBottom').classList.remove('open');
   mapHome.parent.insertBefore($('map'),mapHome.next);$('drive').hidden=true;document.body.style.overflow='';
   setTimeout(()=>{map.invalidateSize();if(TRIP)fitView(L.latLngBounds(TRIP.S.map(p=>[p.lat,p.lon])));},50);}
-function setFollow(v){if(!D)return;D.follow=v;$('dvFollow').setAttribute('aria-pressed',v);$('dvFollow').textContent=v?'Following':'Follow me';
-  if(v&&D.pos)map.setView([D.pos.lat,D.pos.lon],Math.max(map.getZoom(),12));}
+function setFollow(v){if(!D)return;D.follow=v;$('dvFollow').hidden=v;
+  if(v&&D.pos)followTo(D.pos.lat,D.pos.lon,false);}
+// heading arrow for your position
+function carIcon(){return L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],html:'<div class="car-ic"><svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" fill="#2f80ff" stroke="#fff" stroke-width="3"/><path d="M15 7l6 13-6-3.5L9 20z" fill="#fff"/></svg></div>'});}
+// measure the overlays so the map keeps your position in the open space between them
+let dvTopH=170,dvBotH=150;
+function measureDrive(){const dr=$('drive');if(dr.hidden)return;const land=matchMedia('(min-aspect-ratio:1/1) and (min-width:640px)').matches;
+  dvTopH=land?0:$('dvTop').getBoundingClientRect().bottom;dvBotH=land?0:innerHeight-$('dvBottom').getBoundingClientRect().top;
+  dr.style.setProperty('--topH',Math.round(dvTopH-0)+'px');dr.style.setProperty('--botH',Math.round(dvBotH)+'px');map.invalidateSize();}
+addEventListener('resize',()=>{if(D)setTimeout(()=>{measureDrive();if(D&&D.follow&&D.pos)followTo(D.pos.lat,D.pos.lon,false);},150);});
+function followTo(lat,lon,anim=true){
+  const z=Math.max(map.getZoom(),12),h=map.getSize().y,free=h-dvTopH-dvBotH;
+  const target=dvTopH+free*.68; // sit low in the open space so more road ahead is visible
+  const c=map.unproject(map.project([lat,lon],z).subtract([0,target-h/2]),z);
+  map.setView(c,z,{animate:anim});}
 map.on('dragstart',()=>{if(D)setFollow(false);});
 
 const rawDrop=(a,b)=>(TRIP.prof.E[b]-TRIP.prof.E[a])/TRIP.car.kwh*100;
 function socNow(){const a=D.anchor;return a.soc-Math.max(0,rawDrop(a.k,Math.max(a.k,D.k)))*D.factor;}
 function upcoming(){return TRIP.P.stops.filter(s=>!D.passed.has(s.node.k)&&s.node.k>D.k-2);}
 
-function onFix(lat,lon,acc){
+function onFix(lat,lon,acc,head,spd){
   if(!D||!TRIP)return;D.pos={lat,lon,acc};
+  if(head!=null&&isFinite(head)&&(spd==null||spd>1.5)){const el=posMk&&posMk.getElement();const sv=el&&el.querySelector('svg');if(sv)sv.style.transform=`rotate(${Math.round(head)}deg)`;}
   const n=nearestK(TRIP.S,lat,lon,D.k);
   if(n.off<1.5){D.k=n.k;D.offCount=0;}else D.offCount++;
   // passed a planned stop without entering battery: assume the planned charge happened
   for(const s of TRIP.P.stops)if(!D.passed.has(s.node.k)&&D.k>s.node.k+2){D.passed.add(s.node.k);if(D.anchor.k<s.node.k)D.anchor={k:s.node.k,soc:s.depart};}
-  posMk.setLatLng([lat,lon]);if(D.follow)map.setView([lat,lon],Math.max(map.getZoom(),12),{animate:true});
+  posMk.setLatLng([lat,lon]);if(D.follow)followTo(lat,lon);
   $('dvGps').textContent=(n.off<1.5?`GPS ±${Math.round(acc||0)} m`:`Off route ${n.off.toFixed(1)} km`)+(navigator.onLine?'':' · Offline, using saved plan');$('dvGps').className='dv-gps'+(n.off<1.5?'':' bad');
   update();
   if(D.offCount>=3&&Date.now()-D.lastReplan>90000&&navigator.onLine)replan('You left the planned route');}
@@ -1178,12 +1219,12 @@ function update(){
   // destination ETA incl. remaining planned charging
   const chg=ups.reduce((a,s)=>a+s.mins,0);
   $('dvDest').textContent=fmtClock(new Date(now+(Math.max(0,prof.T[S.length-1]-prof.T[D.k])+chg/60)*3600e3));
-  $('dvDestLbl').textContent=`arrive ${places.to?places.to.label.split(',')[0]:'destination'} · ~${Math.round(P.endSoc)}%`;
+  $('dvDestLbl').textContent=`at ${places.to?shortName(places.to):'destination'} · ~${Math.round(P.endSoc)}%`;
   $('dvFactor').textContent=D.factor===1?'':`Using ${Math.round(D.factor*100)}% of predicted energy`;
   $('dvList').innerHTML=ups.slice(1).map(s=>`<li><b>${esc(s.node.site.name)}</b><span>${Math.round(S[s.node.k].km-S[D.k].km)} km · ${Math.round(s.arrive)}% → ${Math.round(s.depart)}%</span></li>`).join('');
   if(arr<min-3&&Date.now()-D.lastReplan>300000&&navigator.onLine)replan('Battery is running lower than planned');}
 
-function showAlert(html,ms){$('dvAlert').innerHTML=html;$('dvAlert').hidden=false;clearTimeout(D.alertT);if(ms)D.alertT=setTimeout(()=>{if(D)$('dvAlert').hidden=true;},ms);}
+function showAlert(html,ms){$('dvAlert').innerHTML=html;$('dvAlert').hidden=false;measureDrive();clearTimeout(D.alertT);if(ms)D.alertT=setTimeout(()=>{if(D){$('dvAlert').hidden=true;measureDrive();}},ms);}
 
 async function replan(reason){
   if(!D||D.busy)return;D.busy=true;D.lastReplan=Date.now();
@@ -1224,7 +1265,9 @@ $('dvPadForm').onsubmit=e=>{e.preventDefault();const v=parseFloat($('dvPadIn').v
   D.anchor={k:D.k,soc:v};D.cal=true;$('dvPad').hidden=true;update();if(D.share)publishStatus();};
 $('dvExit').onclick=stopDrive;
 $('dvReplan').onclick=()=>navigator.onLine?replan('Manual re-plan'):showAlert('You\'re offline. Keeping the saved plan until you have coverage.',6000);
-$('dvFollow').onclick=()=>setFollow(!D.follow);
+$('dvFollow').onclick=()=>setFollow(true);
+const toggleMore=()=>{const b=$('dvBottom'),o=!b.classList.contains('open');b.classList.toggle('open',o);$('dvSum').setAttribute('aria-expanded',o);setTimeout(()=>{measureDrive();if(D&&D.follow&&D.pos)followTo(D.pos.lat,D.pos.lon);},30);};
+$('dvSum').onclick=toggleMore;$('dvSum').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleMore();}};
 
 // ================= Live trip sharing (end-to-end encrypted via ntfy.sh) =================
 const RELAY='https://ntfy.sh/';
