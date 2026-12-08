@@ -67,6 +67,11 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:36px;di
 .chg-pop b{font-size:14px}.chg-pop{font:13px/1.4 Overpass,sans-serif}
 .num-ic{background:var(--blue);color:#fff;border:2px solid #fff;border-radius:50%;display:grid;place-items:center;font:800 13px Overpass,sans-serif;box-shadow:0 2px 6px #0006}
 .num-ic.s{background:var(--grn)}.num-ic.e{background:#111;color:var(--yel)}
+.chips .sv{display:inline-flex;border-radius:20px;background:var(--blue2);overflow:hidden}.chips .sv button{border-radius:0;background:transparent}.chips .sv button+button{padding:3px 9px;opacity:.6}
+.hist{list-style:none;margin:0;padding:0}.hist li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.hist span{color:var(--mut);white-space:nowrap}
+.learn{background:var(--blue2);border-radius:10px;padding:10px;font-size:14px;margin-bottom:8px}
+.cost{font-weight:700}
+#viewer{display:none}body.view .panel>*:not(#viewer){display:none}body.view #viewer{display:block}
 .toggles{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;margin-top:6px}
 .toggles label{display:flex;align-items:center;gap:6px;margin:0;color:inherit;font-size:14px}
 .toggles input{width:20px;min-height:20px}
@@ -83,12 +88,18 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:36px;di
 <div class="app">
   <div id="map"></div>
   <div class="panel">
+    <div id="viewer" class="card">
+      <h2>Live trip</h2>
+      <div id="vwBody"><p class="note">Connecting…</p></div>
+    </div>
     <div class="card">
       <h2>Trip</h2>
       <div class="loc"><label for="from">From</label><div class="locrow"><input id="from" autocomplete="off" placeholder="Town, address or lat,lon"><button id="here" type="button" title="Use my location" aria-label="Use my current location"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg></button></div><div class="sug" id="from-s"></div></div>
       <div class="loc"><label for="via">Via (optional)</label><input id="via" autocomplete="off" placeholder="e.g. Taupō"><div class="sug" id="via-s"></div></div>
       <div class="loc"><label for="to">To</label><input id="to" autocomplete="off" placeholder="Town, address or lat,lon"><div class="sug" id="to-s"></div></div>
       <div class="chips" id="presets"></div>
+      <div class="chips" id="saved"></div>
+      <button class="sm" id="saveTrip" type="button" style="margin-top:8px">☆ Save this trip</button>
       <p class="note" style="margin:8px 0 0">Tip: tap the map to set start or destination.</p>
     </div>
 
@@ -123,6 +134,20 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:36px;di
 
     <div id="out"></div>
 
+    <div class="card" id="histCard">
+      <h2>Trip history</h2>
+      <div id="learn"></div>
+      <ul class="hist" id="hist"></ul>
+      <p class="note" style="margin:6px 0 0">Trips you drive in drive mode are logged on this device. Enter the car's battery % while driving and Ara learns your real consumption. <button class="sm" id="histClear" type="button">Clear</button></p>
+    </div>
+
+    <div class="card">
+      <details><summary>Charging prices (NZD per kWh)</summary>
+        <div class="row" id="tariffs"></div>
+        <p class="note">Default prices are estimates from late 2026 and change often. Check the operator's app.</p>
+      </details>
+    </div>
+
     <div class="card">
       <h2>Map layers</h2>
       <div class="toggles">
@@ -155,7 +180,9 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:36px;di
 .dv-grid span,.dv-now span{font-size:13px;color:#9fb2cc}
 .dv-now{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
 b.good{color:#6be39a}b.warn{color:#ffc72c}b.bad{color:#ff6b6b}
-.dv-btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.dv-btns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+@media(max-width:420px){.dv-btns{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#dvShare[aria-pressed=true]{background:#1a8f4c;border-color:#1a8f4c}
 #dvFollow[aria-pressed=true]{background:#0b4ea2;border-color:#0b4ea2}
 .dv-alert{background:#3a2a05;border:1px solid #ffc72c;border-radius:10px;padding:10px 12px;margin-top:10px;font-size:15px}
 .dv-list{list-style:none;padding:0;margin:12px 0 0}.dv-list li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #223047;font-size:15px}.dv-list span{color:#9fb2cc;white-space:nowrap}
@@ -181,7 +208,7 @@ b.good{color:#6be39a}b.warn{color:#ffc72c}b.bad{color:#ff6b6b}
       <div><b id="dvSoc">–</b><span>battery now (est.)</span></div>
       <div><b id="dvDest">–</b><span id="dvDestLbl">arrive destination</span></div>
     </div>
-    <div class="dv-btns"><button id="dvSet" type="button">Battery %</button><button id="dvReplan" type="button">Re-plan</button><button id="dvFollow" type="button" aria-pressed="true">Following</button></div>
+    <div class="dv-btns"><button id="dvSet" type="button">Battery %</button><button id="dvReplan" type="button">Re-plan</button><button id="dvFollow" type="button" aria-pressed="true">Following</button><button id="dvShare" type="button" aria-pressed="false">Share</button></div>
     <ol class="dv-list" id="dvList"></ol>
     <div class="dv-foot"><span id="dvFactor"></span> <span id="dvWatch"></span></div>
   </div>
@@ -498,6 +525,53 @@ const PRESETS=[
 $('presets').innerHTML=PRESETS.map((p,i)=>`<button data-i="${i}">${esc(p[0])}</button>`).join('');
 $('presets').querySelectorAll('button').forEach(b=>b.onclick=()=>{const p=PRESETS[+b.dataset.i];setPlace('from',p[1]);setPlace('via',null);setPlace('to',p[2]);});
 
+// ---- Charging prices ----
+const TARIFF_DEF={chargenet:.80,chargenetHPC:.94,z:.90,bp:.90,zero:.75,teslaOwner:.74,teslaGuest:.92,other:.85,home:.25};
+const TARIFF_LBL={chargenet:'ChargeNet up to 150 kW',chargenetHPC:'ChargeNet over 150 kW',z:'Z Energy',bp:'bp charge',zero:'Meridian Zero',teslaOwner:'Tesla (Tesla owners)',teslaGuest:'Tesla (other EVs)',other:'Other DC',home:'Home power'};
+const TARIFF={...TARIFF_DEF,...store.get('tariff',{})};
+const money=(v,d=0)=>'$'+(d?v.toFixed(d):v<10?v.toFixed(2):Math.round(v).toString());
+function tariffFor(site,car){const t=(site.op+' '+site.name).toLowerCase();
+  if(site.tesla)return car.tesla?TARIFF.teslaOwner:TARIFF.teslaGuest;
+  if(t.includes('chargenet'))return site.maxDC>150?TARIFF.chargenetHPC:TARIFF.chargenet;
+  if(/z energy|^z /.test(t))return TARIFF.z;
+  if(/\bbp\b/.test(t))return TARIFF.bp;
+  if(/meridian|\bzero\b/.test(t))return TARIFF.zero;
+  return TARIFF.other;}
+$('tariffs').innerHTML=Object.keys(TARIFF_DEF).map(k=>`<div><label for="tf-${k}">${esc(TARIFF_LBL[k])}</label><input id="tf-${k}" type="number" step="0.01" min="0" value="${TARIFF[k]}"></div>`).join('');
+Object.keys(TARIFF_DEF).forEach(k=>$('tf-'+k).onchange=e=>{const v=parseFloat(e.target.value);TARIFF[k]=isFinite(v)?v:TARIFF_DEF[k];store.set('tariff',TARIFF);if(TRIP)render(TRIP.S,TRIP.prof,TRIP.P,TRIP.car,TRIP.o,TRIP.x);});
+
+// ---- Saved trips ----
+function drawSaved(){const sv=store.get('saved',[]);
+  $('saved').innerHTML=sv.map((t,i)=>`<span class="sv"><button data-i="${i}" type="button">★ ${esc(t.name)}</button><button data-del="${i}" type="button" aria-label="Remove ${esc(t.name)}">×</button></span>`).join('');
+  $('saved').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const t=store.get('saved',[])[+b.dataset.i];if(!t)return;setPlace('from',t.from);setPlace('via',t.via||null);setPlace('to',t.to);if(t.car!=null&&CARS[t.car]){carSel.value=t.car;carSel.onchange();}});
+  $('saved').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const v=store.get('saved',[]);v.splice(+b.dataset.del,1);store.set('saved',v);drawSaved();});}
+$('saveTrip').onclick=()=>{
+  if(!places.from||!places.to){$('msg').innerHTML='<div class="err">Set a start and destination first.</div>';return;}
+  const short=p=>p.label.replace(/^Current location.*$/,'Here').split(',')[0];
+  const v=store.get('saved',[]);v.unshift({name:short(places.from)+' → '+short(places.to),from:places.from,via:places.via,to:places.to,car:+carSel.value});
+  store.set('saved',v.slice(0,12));drawSaved();};
+drawSaved();
+
+// ---- Trip history ----
+function drawHistory(){
+  const h=store.get('history',[]),ci=+carSel.value,car=CARS[ci];
+  $('hist').innerHTML=h.slice(0,12).map(t=>`<li><div><b>${esc(t.from)} → ${esc(t.to)}</b><br><span>${new Date(t.t).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})} · ${esc(t.car)}</span></div><span>${Math.round(t.km)} km${t.cal?` · ${Math.round(t.factor*100)}%`:''}</span></li>`).join('')||'<li><span>No trips yet.</span></li>';
+  const mine=h.filter(t=>t.carIdx===ci&&t.cal&&t.km>=30);let html='';
+  if(mine.length){const km=mine.reduce((a,t)=>a+t.km,0),f=mine.reduce((a,t)=>a+t.factor*t.km,0)/km;
+    if(Math.abs(f-1)>=.03){const wh=Math.round(car.wh*f);
+      html=`<div class="learn">Your ${esc(car.name)} has used <b>${Math.round(f*100)}%</b> of predicted energy over ${mine.length} trip${mine.length>1?'s':''} (${Math.round(km)} km). <button class="sm" id="learnApply" type="button">Use ${wh} Wh/km</button></div>`;
+      setTimeout(()=>{const b=$('learnApply');if(b)b.onclick=()=>{$('wh').value=wh;readOpts();b.textContent='Applied';};});}}
+  $('learn').innerHTML=html;}
+$('histClear').onclick=()=>{store.set('history',[]);drawHistory();};
+carSel.addEventListener('change',drawHistory);
+drawHistory();
+function logTrip(){
+  if(!D||!TRIP)return;const km=D.kmDone+TRIP.S[D.k].km;if(km<5)return;
+  const short=p=>p?p.label.replace(/^Current location.*$/,'Here').split(',')[0]:'?';
+  const h=store.get('history',[]);
+  h.unshift({t:Date.now(),from:short(D.startFrom),to:short(places.to),car:TRIP.car.name,carIdx:+carSel.value,km,cal:D.cal,factor:(TRIP.o.adj||1)*D.factor});
+  store.set('history',h.slice(0,100));drawHistory();}
+
 // ---- Chargers ----
 // fetch first; fall back to JSONP (ArcGIS supports ?callback=) for file:// or CORS-strict browsers
 function jsonp(url){return new Promise((res,rej)=>{
@@ -564,7 +638,7 @@ async function initChargers(force){
     $('msg').innerHTML=`<div class="err">Couldn't load EVRoam chargers: ${esc(e.message)}.${sandboxed?'<br><br>This page looks like it is running inside a preview or as a local file, which blocks live data. Open it from a web server (any http/https host) instead.':''} <button class="sm" id="retry">Retry</button></div>`;
     $('retry').onclick=()=>{$('msg').innerHTML='';initChargers(true);};}}
 $('refresh').onclick=()=>initChargers(true);
-initChargers(false);
+if(!new URLSearchParams(location.search).get('share'))initChargers(false);else $('status').textContent='Live trip';
 
 // ---- Routing ----
 async function getRoute(pts){
@@ -639,13 +713,15 @@ function render(S,prof,P,car,o,x){
   const start=new Date();let clock=new Date(start);
   const ferryNote=prof.ferryH>0?`<span class="tag w">Includes ferry crossing (~${fmtH(prof.ferryH)} est., book separately)</span>`:'';
   let rows=`<li><div class="pin s">A</div><div><div class="t">${esc(places.from.label)}</div><div class="m">Depart ${fmtClock(clock)}</div></div><div class="r"><span class="soc">${Math.round(o.soc0)}%</span></div></li>`;
-  let prevK=0,prevSoc=o.soc0;
+  let prevK=0,prevSoc=o.soc0,costSum=0,chgKwh=0;
   P.stops.forEach((s,i)=>{
+    const kwh=(s.depart-s.arrive)/100*car.kwh/.92,rate=tariffFor(s.node.site,car),cost=kwh*rate;costSum+=cost;chgKwh+=kwh*.92;
     const n=s.node,driveH=prof.T[n.k]-prof.T[prevK]+n.dT/2;clock=new Date(clock.getTime()+driveH*3600e3);
     const arr=new Date(clock);clock=new Date(clock.getTime()+s.mins*60e3);
     rows+=`<li><div class="pin">${i+1}</div><div><div class="t">${esc(n.site.name)}</div>
       <div class="m">${n.site.tesla?'<span class="tag" style="background:#e31937;color:#fff">Supercharger</span>'+(car.tesla?'':'<span class="tag">Tesla app</span>'):''}${esc(n.site.op)} · ${Math.round(n.kw)} kW ${esc(car.conn)} · ${Math.round(S[n.k].km)} km${n.off>.5?` · ${n.off.toFixed(1)} km off route`:''}</div>
-      <div class="m">Arrive ${fmtClock(arr)} · charge ${Math.round(s.mins)} min · leave ${fmtClock(clock)}</div></div>
+      <div class="m">Arrive ${fmtClock(arr)} · charge ${Math.round(s.mins)} min · leave ${fmtClock(clock)}</div>
+      <div class="m"><span class="cost">${money(cost)}</span> · ${kwh.toFixed(1)} kWh at ${money(rate,2)}/kWh</div></div>
       <div class="r"><span class="soc">${Math.round(s.arrive)}%</span> → <span class="soc">${Math.round(s.depart)}%</span></div></li>`;
     prevK=n.k;prevSoc=s.depart;});
   const lastK=S.length-1;clock=new Date(clock.getTime()+(prof.T[lastK]-prof.T[prevK]+(P.stops.length?P.stops[P.stops.length-1].node.dT/2:0))*3600e3);
@@ -654,9 +730,10 @@ function render(S,prof,P,car,o,x){
     <div class="kpis">
       <div class="kpi"><b>${fmtH(P.totalH)}</b><span>total trip</span></div>
       <div class="kpi"><b>${Math.round(x.tot)} km</b><span>${P.stops.length} charge stop${P.stops.length===1?'':'s'}</span></div>
-      <div class="kpi"><b>${fmtH(chargeMin/60)}</b><span>charging</span></div>
+      <div class="kpi"><b>${money(costSum)}</b><span>charging cost · ${fmtH(chargeMin/60)}</span></div>
       <div class="kpi"><b>${Math.round(used*1000/Math.max(1,x.tot-prof.ferryKm))} Wh/km</b><span>${used.toFixed(1)} kWh used</span></div>
     </div>
+    <p class="note" style="margin:8px 0 0">Plus about ${money(Math.max(0,used-chgKwh)/.9*TARIFF.home)} of home power for the battery you start with (at ${money(TARIFF.home,2)}/kWh).</p>
     <button class="go" id="drive-go" type="button">Start driving</button>
     <div class="fig"><svg id="chart" aria-label="Battery and elevation along the route"></svg></div>
     <p class="note" style="margin:4px 0 0"><span class="tag">${x.tempAuto?'Forecast':'Set'} ${Math.round(x.temp)}°C</span>${x.elevOk?'<span class="tag">Elevation included</span>':'<span class="tag w">Elevation unavailable, assumed flat</span>'}${ferryNote}</p>
@@ -697,7 +774,7 @@ function nearestK(S,lat,lon,hint){
 const mapHome={parent:$('map').parentNode,next:$('map').nextSibling};
 function startDrive(){
   if(!TRIP||!TRIP.P.ok)return;
-  D={k:0,anchor:{k:0,soc:TRIP.o.soc0},factor:1,follow:true,offCount:0,lastReplan:0,exclude:new Set(),passed:new Set(),pos:null,watch:null,sim:null,timer:null,wake:null,busy:false,alertT:null};
+  D={kmDone:0,cal:false,share:null,shareT:null,startFrom:places.from,k:0,anchor:{k:0,soc:TRIP.o.soc0},factor:1,follow:true,offCount:0,lastReplan:0,exclude:new Set(),passed:new Set(),pos:null,watch:null,sim:null,timer:null,wake:null,busy:false,alertT:null};
   $('drive').hidden=false;document.body.style.overflow='hidden';
   $('dvMapSlot').appendChild($('map'));setTimeout(()=>map.invalidateSize(),50);
   posMk=L.circleMarker([TRIP.S[0].lat,TRIP.S[0].lon],{radius:9,color:'#fff',weight:3,fillColor:'#2f80ff',fillOpacity:1}).addTo(map);
@@ -711,7 +788,8 @@ function startDrive(){
 async function wake(){try{if(D&&navigator.wakeLock&&document.visibilityState==='visible')D.wake=await navigator.wakeLock.request('screen');}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(D)wake();});
 function stopDrive(){
-  if(!D)return;if(D.watch!=null)navigator.geolocation.clearWatch(D.watch);clearInterval(D.sim);clearInterval(D.timer);
+  if(!D)return;logTrip();if(D.share){publish({t:'end'});clearInterval(D.shareT);}
+  if(D.watch!=null)navigator.geolocation.clearWatch(D.watch);clearInterval(D.sim);clearInterval(D.timer);
   try{D.wake&&D.wake.release();}catch(e){}
   D=null;if(posMk){map.removeLayer(posMk);posMk=null;}
   mapHome.parent.insertBefore($('map'),mapHome.next);$('drive').hidden=true;document.body.style.overflow='';
@@ -770,7 +848,7 @@ async function replan(reason){
     const r=await computeTrip({from:here,via,to:places.to,soc0,adj,exclude:D.exclude});
     if(!D)return;
     if(!r.P.ok){showAlert(`${esc(reason)}. No charging plan works from here: ${esc(gapReport(r.S,r.prof,r.x.cands,r.car,r.o))}`,0);return;}
-    TRIP=r;D.k=0;D.anchor={k:0,soc:soc0};D.factor=1;D.passed=new Set();D.offCount=0;
+    D.kmDone+=TRIP.S[D.k].km;TRIP=r;D.k=0;D.anchor={k:0,soc:soc0};D.factor=1;if(D.share)publishRoute();D.passed=new Set();D.offCount=0;
     drawRoute(r.S,r.P);if(posMk)posMk.addTo(map);render(r.S,r.prof,r.P,r.car,r.o,r.x);
     if(D.follow&&D.pos)map.setView([D.pos.lat,D.pos.lon],Math.max(map.getZoom(),12));
     const nx=r.P.stops[0];showAlert(`Re-planned. ${nx?'Next charge: '+esc(nx.node.site.name):'No charging needed to reach your destination.'}`,12000);update();
@@ -795,10 +873,78 @@ $('dvPad').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{$('dvPadIn').v
 $('dvPadForm').onsubmit=e=>{e.preventDefault();const v=parseFloat($('dvPadIn').value);if(!isFinite(v)||!D)return;
   const a=D.anchor,pred=socNow(),raw=rawDrop(a.k,Math.max(a.k,D.k));
   if(v<=pred+5&&raw>3){const f=Math.min(1.6,Math.max(.6,(a.soc-v)/raw));D.factor=raw>8?f:(D.factor+f)/2;}
-  D.anchor={k:D.k,soc:v};$('dvPad').hidden=true;update();};
+  D.anchor={k:D.k,soc:v};D.cal=true;$('dvPad').hidden=true;update();if(D.share)publishStatus();};
 $('dvExit').onclick=stopDrive;
 $('dvReplan').onclick=()=>replan('Manual re-plan');
 $('dvFollow').onclick=()=>setFollow(!D.follow);
+
+// ================= Live trip sharing (end-to-end encrypted via ntfy.sh) =================
+const RELAY='https://ntfy.sh/';
+const b64u={enc:b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),
+  dec:s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0))};
+const importKey=raw=>crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
+async function seal(key,obj){const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(obj)));
+  const out=new Uint8Array(12+ct.byteLength);out.set(iv);out.set(new Uint8Array(ct),12);return b64u.enc(out);}
+async function open_(key,str){const b=b64u.dec(str);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12));return JSON.parse(new TextDecoder().decode(pt));}
+async function publish(obj){if(!D||!D.share)return;try{await fetch(RELAY+D.share.topic,{method:'POST',body:await seal(D.share.key,{...obj,ts:Date.now()})});}catch(e){}}
+function publishRoute(){if(!TRIP)return;const S=TRIP.S,n=Math.min(90,S.length),pts=[];
+  for(let i=0;i<n;i++){const p=S[Math.round(i*(S.length-1)/Math.max(1,n-1))];pts.push([+p.lat.toFixed(4),+p.lon.toFixed(4)]);}
+  publish({t:'r',pts,stops:TRIP.P.stops.map(s=>[+s.node.site.lat.toFixed(4),+s.node.site.lon.toFixed(4),s.node.site.name.slice(0,40)]),dest:places.to?places.to.label.split(',')[0]:'Destination',car:TRIP.car.name});}
+function publishStatus(){if(!D||!TRIP)return;const {S,prof}=TRIP,ups=upcoming(),nx=ups[0],tk=nx?nx.node.k:S.length-1;
+  const p=D.pos||S[D.k],chg=ups.reduce((a,s)=>a+s.mins,0);
+  publish({t:'s',lat:+p.lat.toFixed(5),lon:+p.lon.toFixed(5),soc:Math.round(socNow()),
+    next:nx?nx.node.site.name:null,nextKm:Math.round(Math.max(0,S[tk].km-S[D.k].km)),nextEta:Date.now()+Math.max(0,prof.T[tk]-prof.T[D.k])*3600e3,
+    destEta:Date.now()+(Math.max(0,prof.T[S.length-1]-prof.T[D.k])+chg/60)*3600e3,destKm:Math.round(S[S.length-1].km-S[D.k].km)});}
+$('dvShare').onclick=async()=>{
+  if(!D)return;
+  if(D.share){const link=D.share.link;showAlert(`Sharing is on. <button type="button" id="dvCopy">Copy link</button> <button type="button" id="dvStopShare">Stop sharing</button>`,0);
+    $('dvCopy').onclick=()=>shareLink(link);
+    $('dvStopShare').onclick=()=>{publish({t:'end'});clearInterval(D.shareT);D.share=null;$('dvShare').setAttribute('aria-pressed','false');$('dvShare').textContent='Share';showAlert('Stopped sharing.',4000);};return;}
+  try{
+    const raw=crypto.getRandomValues(new Uint8Array(16)),topic='araev-'+b64u.enc(crypto.getRandomValues(new Uint8Array(12))).toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,16);
+    const link=location.origin+location.pathname+'?share='+topic+'#'+b64u.enc(raw);
+    D.share={topic,key:await importKey(raw),link};
+    $('dvShare').setAttribute('aria-pressed','true');$('dvShare').textContent='Sharing';
+    publishRoute();setTimeout(publishStatus,1500);D.shareT=setInterval(publishStatus,30000);
+    shareLink(link);
+  }catch(e){showAlert('Couldn\'t start sharing: '+esc(e.message),8000);}};
+async function shareLink(link){
+  try{if(navigator.share){await navigator.share({title:'Follow my drive',text:'Live EV trip',url:link});showAlert('Live link shared. It updates every 30 s while drive mode is open.',8000);return;}}catch(e){if(e.name==='AbortError')return;}
+  try{await navigator.clipboard.writeText(link);showAlert('Live link copied. It updates every 30 s while drive mode is open.',8000);}
+  catch(e){showAlert(`Copy this link: <input readonly value="${esc(link)}" style="width:100%;font-size:13px;margin-top:6px" onclick="this.select()">`,0);}}
+
+// ---- Viewer (someone following a shared trip) ----
+const VIEW=new URLSearchParams(location.search).get('share');
+if(VIEW){
+  document.body.classList.add('view');document.title='Live trip · Ara EV';
+  let key=null,route=null,carMk=null,last=null,since='12h';const vw=$('vwBody');
+  const ago=ms=>{const m=Math.round(ms/60000);return m<1?'just now':m<60?m+' min ago':Math.floor(m/60)+' h '+(m%60)+' min ago';};
+  const drawV=()=>{
+    if(!last){vw.innerHTML='<p class="note">Waiting for the driver\'s first update…</p>';return;}
+    if(last.t==='end'){vw.innerHTML=`<p><b>Trip ended</b> ${ago(Date.now()-last.ts)}.</p>`;return;}
+    const stale=Date.now()-last.ts>5*60000;
+    vw.innerHTML=`<div class="kpis">
+      <div class="kpi"><b>${fmtClock(new Date(last.destEta))}</b><span>arrive ${esc(route?route.dest:'destination')} · ${esc(last.destKm)} km</span></div>
+      <div class="kpi"><b>${esc(last.soc)}%</b><span>battery (est.)</span></div></div>
+      ${last.next?`<p style="margin:10px 0 0">Next charge: <b>${esc(last.next)}</b>, ${esc(last.nextKm)} km, about ${fmtClock(new Date(last.nextEta))}</p>`:'<p style="margin:10px 0 0">No more charging stops.</p>'}
+      <p class="note">${route?esc(route.car)+' · ':''}Updated ${ago(Date.now()-last.ts)}${stale?' <span class="tag w">No recent update</span>':''}</p>`;};
+  const poll=async()=>{
+    try{const txt=await(await fetch(RELAY+VIEW+'/json?poll=1&since='+since)).text();
+      for(const line of txt.split('\n')){if(!line.trim())continue;let m;try{m=JSON.parse(line);}catch(e){continue;}
+        if(m.event!=='message'||!m.message)continue;let d;try{d=await open_(key,m.message);}catch(e){continue;}
+        if(d.t==='r'){route=d;if(routeLayer)map.removeLayer(routeLayer);routeLayer=L.layerGroup().addTo(map);
+          L.polyline(d.pts,{color:'#0b4ea2',weight:5,opacity:.85}).addTo(routeLayer);
+          d.stops.forEach(([la,lo,nm],i)=>L.marker([la,lo],{icon:L.divIcon({className:'',html:`<div class="num-ic" style="width:26px;height:26px">${i+1}</div>`,iconSize:[26,26],iconAnchor:[13,13]})}).bindPopup(esc(nm)).addTo(routeLayer));
+          if(!last)map.fitBounds(L.latLngBounds(d.pts),{padding:[30,30]});}
+        else if(!last||d.ts>=last.ts){last=d;}
+        since=m.id;}
+      if(last&&last.lat!=null){const ll=[last.lat,last.lon];
+        if(!carMk){carMk=L.circleMarker(ll,{radius:10,color:'#fff',weight:3,fillColor:'#2f80ff',fillOpacity:1}).addTo(map);map.setView(ll,Math.max(map.getZoom(),9));}else carMk.setLatLng(ll);}
+      drawV();}catch(e){vw.innerHTML='<p class="note">Can\'t reach the live feed. Retrying…</p>';}};
+  (async()=>{try{key=await importKey(b64u.dec(location.hash.slice(1)));}catch(e){vw.innerHTML='<div class="err">This live link is incomplete. Ask for the full link.</div>';return;}
+    drawV();await poll();setInterval(poll,15000);setInterval(drawV,30000);})();
+}
 }
 </script>
 </body>
