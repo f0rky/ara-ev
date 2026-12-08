@@ -552,7 +552,7 @@ function wireLoc(f){
     gT=setTimeout(async()=>{
       try{const r=await fetch(`${CFG.nominatim}/search?`+new URLSearchParams({q,format:'jsonv2',countrycodes:'nz',limit:6,addressdetails:1}));
         const j=await r.json();
-        box.innerHTML=j.map((x,i)=>`<button data-i="${i}">${esc(fixLabel(x.display_name.replace(/, New Zealand.*$/,'')))}</button>`).join('')||'<button disabled>No matches in NZ</button>';
+        box.innerHTML=j.map((x,i)=>{const a=x.address||{},l=placeLabel(x),c=a.city||a.town||a.village||a.state||'';return`<button data-i="${i}">${esc(l)}${c&&!l.includes(c)?`<span class="note"> · ${esc(c)}</span>`:''}</button>`;}).join('')||'<button disabled>No matches in NZ</button>';
         box.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{const x=j[+b.dataset.i];setPlace(f,{lat:+x.lat,lon:+x.lon,label:placeLabel(x)});box.style.display='none';});
         box.style.display='block';}catch(e){box.style.display='none';}},450);});
   inp.addEventListener('blur',()=>setTimeout(()=>box.style.display='none',250));}
