@@ -103,6 +103,23 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:36px;di
 .hist{list-style:none;margin:0;padding:0}.hist li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.hist span{color:var(--mut);white-space:nowrap}
 .learn{background:var(--blue2);border-radius:10px;padding:10px;font-size:14px;margin-bottom:8px}
 .cost{font-weight:700}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.search{padding:2px 6px 2px 14px}
+.srow{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+.srow .loc{flex:1}.srow input{background:transparent;padding:0;font-size:17px;min-height:50px;border-radius:0}.srow input:focus{outline:0}
+.dot{width:11px;height:11px;border-radius:50%;flex:none;box-shadow:0 0 0 3px light-dark(#fff,#1c1c1e),0 0 0 4px var(--line)}.dot.a{background:var(--grn)}.dot.b{background:var(--red)}.dot.v{background:var(--mut)}
+.ib{width:40px;min-height:40px;padding:0;display:grid;place-items:center;background:transparent;color:var(--tint);flex:none}
+.link{background:transparent;color:var(--tint);padding:8px 0;min-height:40px;font-size:15px;font-weight:600}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.opts button{background:var(--card);color:var(--ink);text-align:left;padding:8px 12px;border-radius:14px;min-height:58px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;font-weight:400}
+.opts small{font-size:12px;color:var(--mut)}.opts b{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;width:100%}
+.opts button[aria-expanded=true]{box-shadow:inset 0 0 0 2px var(--tint)}
+.carbtns{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}.carbtns button{min-height:58px;text-align:left;font-size:15px;line-height:1.2}.carbtns button[aria-pressed=true]{background:var(--blue);color:#fff}
+.rng{display:flex;align-items:center;gap:14px}.rng input{flex:1;padding:0;background:transparent;min-height:44px;-webkit-appearance:auto;appearance:auto;accent-color:var(--blue)}.rng output{font-size:30px;font-weight:700;min-width:76px;text-align:right}
+.rlist button{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;background:transparent;color:var(--ink);border-bottom:1px solid var(--line);border-radius:0;font-weight:500;padding:9px 0;min-height:52px}
+.rlist button small{color:var(--mut);font-weight:400;font-size:13px}
+.status{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--mut);margin:4px 2px 10px}
+.spin.dk{border-color:var(--line);border-top-color:var(--tint)}
 .goal{margin-top:4px;font-size:13px;background:var(--blue2);border-radius:8px;padding:6px 8px}
 details.am{margin-top:4px}details.am summary{min-height:30px;font-weight:400}details.am ul{margin:4px 0 0;padding-left:18px;font-size:13px}
 #viewer{display:none}body.view [data-pane]>*:not(#viewer){display:none}body.view #viewer{display:block}body.view .seg{display:none}
@@ -131,57 +148,35 @@ details.am{margin-top:4px}details.am summary{min-height:30px;font-weight:400}det
       <h2>Live trip</h2>
       <div id="vwBody"><p class="note">Connecting…</p></div>
     </div>
-    <div class="card">
-      <h2>Trip</h2>
-      <div class="loc"><label for="from">From</label><div class="locrow"><input id="from" autocomplete="off" placeholder="Town, address or lat,lon"><button id="here" type="button" title="Use my location" aria-label="Use my current location"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg></button></div><div class="sug" id="from-s"></div></div>
-      <div class="loc"><label for="via">Via (optional)</label><input id="via" autocomplete="off" placeholder="e.g. Taupō"><div class="sug" id="via-s"></div></div>
-      <div class="loc"><label for="to">To</label><input id="to" autocomplete="off" placeholder="Town, address or lat,lon"><div class="sug" id="to-s"></div></div>
-      <div class="row">
-        <div><label for="dep">Leave at</label><input id="dep" type="datetime-local"></div>
-        <div><label for="stopPref">Charge stops</label><select id="stopPref"><option value="toilets">Toilets or café nearby</option><option value="meal">Food at meal times</option><option value="any">Fastest only</option></select></div>
-      </div>
-      <div class="row">
+    <div class="card search">
+      <div class="srow"><span class="dot a" aria-hidden="true"></span><div class="loc"><label for="from" class="vh">From</label><input id="from" autocomplete="off" placeholder="Current location" enterkeyhint="next"><div class="sug" id="from-s"></div></div><button id="here" class="ib" type="button" aria-label="Start from my current location"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7 2.5 2.5 7z"/></svg></button></div>
+      <div class="srow" id="viaRow" hidden><span class="dot v" aria-hidden="true"></span><div class="loc"><label for="via" class="vh">Stop on the way</label><input id="via" autocomplete="off" placeholder="Add a stop on the way"><div class="sug" id="via-s"></div></div><button id="viaX" class="ib" type="button" aria-label="Remove the stop"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <div class="srow"><span class="dot b" aria-hidden="true"></span><div class="loc"><label for="to" class="vh">To</label><input id="to" autocomplete="off" placeholder="Where to?" enterkeyhint="search"><div class="sug" id="to-s"></div></div><button id="swap" class="ib" type="button" aria-label="Swap start and destination"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M7 4 3 8M7 4l4 4M17 20V4M17 20l-4-4M17 20l4-4"/></svg></button></div>
+      <button class="link" id="addVia" type="button">+ Add a stop</button>
+    </div>
+    <div class="opts" role="group" aria-label="Trip options">
+      <button type="button" data-opt="car" aria-expanded="false"><small>Car</small><b id="optCar">–</b></button>
+      <button type="button" data-opt="soc" aria-expanded="false"><small>Battery now</small><b id="optSoc">90%</b></button>
+      <button type="button" data-opt="dep" aria-expanded="false"><small>Leave</small><b id="optDep">Now</b></button>
+      <button type="button" data-opt="after" aria-expanded="false"><small>At destination</small><b id="optAfter">–</b></button>
+    </div>
+    <div class="card optp" id="op-car" hidden><div class="carbtns" id="carBtns"></div><label for="car">Other model</label><select id="car"></select></div>
+    <div class="card optp" id="op-soc" hidden><div class="rng"><input id="soc0" type="range" min="5" max="100" step="1" value="90" aria-label="Battery now"><output id="soc0v" for="soc0">90%</output></div><div class="chips" id="socQuick"></div></div>
+    <div class="card optp" id="op-dep" hidden><div class="chips" id="depQuick" style="margin-top:0"></div><label for="dep">Or pick a time</label><input id="dep" type="datetime-local"></div>
+    <div class="card optp" id="op-after" hidden><div class="row">
         <div><label for="after">After you arrive</label><select id="after"><option value="charge">Charging there overnight</option><option value="next">Driving on, no charging</option><option value="return">Driving back, no charging</option></select></div>
         <div id="afterKwBox"><label for="afterKw">Charger there</label><select id="afterKw"><option value="2.3">Wall socket 2.3 kW</option><option value="7.4" selected>Wallbox 7 kW</option><option value="11">11 kW</option><option value="22">22 kW</option></select></div>
         <div id="afterKmBox" hidden><label for="afterKm">Then driving (km)</label><input id="afterKm" type="number" min="0" step="5" value="60"></div>
-      </div>
-      <div class="chips" id="presets"></div>
-      <div class="chips" id="saved"></div>
-      <button class="sm" id="saveTrip" type="button" style="margin-top:8px">☆ Save this trip</button>
-      <form id="saveForm" hidden style="margin-top:8px"><label for="saveName">Name this trip</label><div class="locrow"><input id="saveName" maxlength="40"><button type="submit" style="width:auto;padding:0 14px">Save</button></div></form>
-      <p class="note" style="margin:8px 0 0">Tip: tap the map to set start or destination.</p>
-    </div>
-
-    <div class="card">
-      <h2>Vehicle</h2>
-      <label for="car">Model</label>
-      <select id="car"></select>
-      <div class="row">
-        <div><label for="soc0">Start charge %</label><input id="soc0" type="number" min="5" max="100" value="90"></div>
-        <div><label for="socEnd">Arrive with % (min)</label><input id="socEnd" type="number" min="0" max="80" value="15"></div>
-        <div><label for="socChg">Arrive at chargers % (min)</label><input id="socChg" type="number" min="0" max="50" value="10"></div>
-        <div><label for="socMax">Charge up to % (max)</label><input id="socMax" type="number" min="50" max="100" value="80"></div>
-      </div>
-      <label for="sc">Tesla Superchargers</label>
-      <select id="sc"><option value="prefer">Prefer Superchargers</option><option value="allow">Use when best</option><option value="avoid">Don't use</option></select>
-      <details style="margin-top:8px"><summary>Vehicle specs &amp; conditions</summary>
-        <div class="row">
-          <div><label for="cap">Usable battery kWh</label><input id="cap" type="number" step="0.1"></div>
-          <div><label for="wh">Highway Wh/km @100</label><input id="wh" type="number"></div>
-          <div><label for="dckw">Max DC kW</label><input id="dckw" type="number"></div>
-          <div><label for="conn">DC plug</label><select id="conn"><option>CCS2</option><option>CHAdeMO</option></select></div>
-          <div><label for="load">Extra load kg</label><input id="load" type="number" value="150"></div>
-          <div><label for="temp">Outside temp °C</label><input id="temp" type="number" placeholder="forecast"></div>
-          <div><label for="spd">Speed vs limit %</label><input id="spd" type="number" value="100"></div>
-          <div><label for="corr">Charger search km</label><input id="corr" type="number" value="5"></div>
-        </div>
-        <p class="note">Specs are estimates for NZ-new and Japanese import models. Tune Wh/km to match your car's real highway use.</p>
-      </details>
-      <button class="go" id="go">Plan route</button>
-      <div id="msg"></div>
-    </div>
+      </div></div>
+    <div id="msg"></div>
+    <button class="go" id="go" type="button" hidden>Plan route</button>
 
     <div id="out"></div>
+    <div class="card" id="saveCard" hidden><button class="sm" id="saveTrip" type="button">☆ Save this trip</button>
+      <form id="saveForm" hidden style="margin-top:8px"><label for="saveName">Name this trip</label><div class="locrow"><input id="saveName" maxlength="40"><button type="submit" style="width:auto;padding:0 14px">Save</button></div></form></div>
+    <div class="card" id="quick"><h2>Recent</h2><div class="rlist" id="recents"></div><div class="chips" id="saved"></div>
+      <h2 style="margin-top:14px">Popular trips</h2><div class="chips" id="presets" style="margin-top:0"></div>
+      <p class="note" style="margin:10px 0 0">Tip: tap the map to set a start or destination.</p></div>
     </section>
     <section data-pane="trips" hidden>
     <div class="card" id="histCard">
@@ -193,6 +188,27 @@ details.am{margin-top:4px}details.am summary{min-height:30px;font-weight:400}det
 
     </section>
     <section data-pane="settings" hidden>
+    <div class="card"><h2>Planning</h2>
+      <div class="row">
+        <div><label for="socEnd">Arrive with % (min)</label><input id="socEnd" type="number" min="0" max="80" value="15"></div>
+        <div><label for="socChg">Arrive at chargers % (min)</label><input id="socChg" type="number" min="0" max="50" value="10"></div>
+        <div><label for="socMax">Charge up to % (max)</label><input id="socMax" type="number" min="50" max="100" value="80"></div>
+      </div>
+      <label for="stopPref">Charge stops</label><select id="stopPref"><option value="toilets">Toilets or café nearby</option><option value="meal">Food at meal times</option><option value="any">Fastest only</option></select>
+      <label for="sc">Tesla Superchargers</label><select id="sc"><option value="prefer">Prefer Superchargers</option><option value="allow">Use when best</option><option value="avoid">Don't use</option></select>
+    </div>
+    <div class="card"><details><summary>Vehicle specs &amp; conditions</summary>
+      <div class="row">
+          <div><label for="cap">Usable battery kWh</label><input id="cap" type="number" step="0.1"></div>
+          <div><label for="wh">Highway Wh/km @100</label><input id="wh" type="number"></div>
+          <div><label for="dckw">Max DC kW</label><input id="dckw" type="number"></div>
+          <div><label for="conn">DC plug</label><select id="conn"><option>CCS2</option><option>CHAdeMO</option></select></div>
+          <div><label for="load">Extra load kg</label><input id="load" type="number" value="150"></div>
+          <div><label for="temp">Outside temp °C</label><input id="temp" type="number" placeholder="forecast"></div>
+          <div><label for="spd">Speed vs limit %</label><input id="spd" type="number" value="100"></div>
+          <div><label for="corr">Charger search km</label><input id="corr" type="number" value="5"></div>
+      </div>
+      <p class="note">Specs are estimates for NZ-new and Japanese import models. Tune Wh/km to match your car's real highway use.</p></details></div>
     <div class="card">
       <details><summary>Charging prices (NZD per kWh)</summary>
         <div class="row" id="tariffs"></div>
@@ -534,7 +550,7 @@ const map=L.map('map',{zoomControl:true}).setView([-40.9,174.0],5);
 const sheet=$('sheet'),sHead=$('sheetHead'),sBody=$('sheetBody'),mq=matchMedia('(max-width:899px)');
 const isSheet=()=>mq.matches;let detent='mid';
 const DET=['full','mid','peek'];
-function detentY(d){const H=sheet.getBoundingClientRect().height;return d==='full'?0:d==='mid'?Math.round(H*.5):Math.max(0,H-150);}
+function detentY(d){const H=sheet.getBoundingClientRect().height;return d==='full'?0:d==='mid'?Math.round(H*.5):Math.max(0,H-215);}
 function setDetent(d){detent=d;sheet.style.transform=isSheet()?`translateY(${detentY(d)}px)`:'';}
 function sheetVisible(){return isSheet()?Math.max(0,innerHeight-sheet.getBoundingClientRect().top):0;}
 function fitView(b){if(!b.isValid())return;const top=isSheet()?70:30,bottom=isSheet()&&!(typeof D!=='undefined'&&D)?innerHeight-(innerHeight-sheet.getBoundingClientRect().height+detentY(detent))+20:30;
@@ -578,7 +594,7 @@ layer.dc.addTo(map);
 map.on('click',e=>{
   const {lat,lng}=e.latlng;const d=document.createElement('div');
   d.innerHTML=`<div class="chg-pop"><b>${lat.toFixed(4)}, ${lng.toFixed(4)}</b><br><button class="sm" data-f="from">Start here</button> <button class="sm" data-f="to">Go here</button></div>`;
-  d.querySelectorAll('button').forEach(b=>b.onclick=async()=>{const f=b.dataset.f,pl={lat:+lat.toFixed(6),lon:+lng.toFixed(6),label:`${lat.toFixed(4)}, ${lng.toFixed(4)}`};setPlace(f,pl);map.closePopup();
+  d.querySelectorAll('button').forEach(b=>b.onclick=async()=>{const f=b.dataset.f,pl={lat:+lat.toFixed(6),lon:+lng.toFixed(6),label:`${lat.toFixed(4)}, ${lng.toFixed(4)}`};setPlace(f,pl);map.closePopup();autoPlan();
     try{const l=await reverseLabel(pl.lat,pl.lon);if(l&&places[f]===pl){pl.label=l;setPlace(f,pl);}}catch(e){}});
   L.popup().setLatLng(e.latlng).setContent(d).openOn(map);});
 
@@ -594,9 +610,9 @@ carSel.value=saved?.car??CARS.findIndex(c=>c.mine);fillCar(+carSel.value);$('sc'
 if(saved?.stopPref)$('stopPref').value=saved.stopPref;
 if(saved?.after){$('after').value=saved.after;if(saved.afterKw)$('afterKw').value=saved.afterKw;if(saved.afterKm!=null)$('afterKm').value=saved.afterKm;}
 const syncAfter=()=>{const v=$('after').value;$('afterKwBox').hidden=v!=='charge';$('afterKmBox').hidden=v!=='next';$('after').parentNode.style.gridColumn=v==='return'?'1 / -1':'';};
-$('after').onchange=syncAfter;syncAfter();
+$('after').addEventListener('change',syncAfter);syncAfter();
 if(saved)['soc0','socEnd','socChg','socMax','cap','wh','dckw','conn','load','spd','corr'].forEach(k=>{if(saved[k]!=null)$(k).value=saved[k];});
-carSel.onchange=()=>{fillCar(+carSel.value);$('sc').value=CARS[+carSel.value].tesla?'prefer':'allow';drawChargers();};
+carSel.onchange=()=>{fillCar(+carSel.value);$('sc').value=CARS[+carSel.value].tesla?'prefer':'allow';drawChargers();if(typeof syncChips==='function'){syncChips();autoPlan();}};
 $('sc').onchange=drawChargers;
 $('conn').onchange=drawChargers;
 
@@ -643,27 +659,70 @@ function wireLoc(f){
       try{const r=await fetch(`${CFG.nominatim}/search?`+new URLSearchParams({q,format:'jsonv2',countrycodes:'nz',limit:6,addressdetails:1}));
         const j=await r.json();
         box.innerHTML=j.map((x,i)=>{const a=x.address||{},l=placeLabel(x),c=a.city||a.town||a.village||a.state||'';return`<button data-i="${i}">${esc(l)}${c&&!l.includes(c)?`<span class="note"> · ${esc(c)}</span>`:''}</button>`;}).join('')||'<button disabled>No matches in NZ</button>';
-        box.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{const x=j[+b.dataset.i];setPlace(f,{lat:+x.lat,lon:+x.lon,label:placeLabel(x)});box.style.display='none';});
+        box.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{const x=j[+b.dataset.i];setPlace(f,{lat:+x.lat,lon:+x.lon,label:placeLabel(x)});box.style.display='none';inp.blur();autoPlan();});
         box.style.display='block';}catch(e){box.style.display='none';}},450);});
   inp.addEventListener('blur',()=>setTimeout(()=>box.style.display='none',250));}
 ['from','via','to'].forEach(wireLoc);
 const sp=store.get('places',null);if(sp)['from','via','to'].forEach(f=>{if(sp[f])setPlace(f,{...sp[f],label:fixLabel(sp[f].label)});});
 
 // ---- Device location ----
-$('here').onclick=()=>{
-  const b=$('here');
-  if(!navigator.geolocation){$('msg').innerHTML='<div class="err">Location isn\'t available in this browser.</div>';return;}
-  b.disabled=true;$('from').value='Finding your location…';
+function getHere(){return new Promise((res,rej)=>{
+  if(!navigator.geolocation)return rej(new Error('Location isn\'t available in this browser. Type a start instead.'));
   navigator.geolocation.getCurrentPosition(async pos=>{
-    const lat=+pos.coords.latitude.toFixed(5),lon=+pos.coords.longitude.toFixed(5);
-    let label='Current location';
-    try{const j=await(await fetch(`${CFG.nominatim}/reverse?`+new URLSearchParams({lat,lon,format:'jsonv2',zoom:18,addressdetails:1}))).json();
-      if(j&&j.address){const l=placeLabel(j);if(l)label='Current location ('+l+')';}}catch(e){}
-    setPlace('from',{lat,lon,label});b.disabled=false;
-    map.setView([lat,lon],Math.max(map.getZoom(),11));},
-  err=>{b.disabled=false;$('from').value=places.from?places.from.label:'';
-    $('msg').innerHTML=`<div class="err">Couldn't get your location${err.code===1?': permission was denied. On iPhone check Settings → Privacy &amp; Security → Location Services → Safari Websites.':'.'}</div>`;},
-  {enableHighAccuracy:true,timeout:15000,maximumAge:60000});};
+    const lat=+pos.coords.latitude.toFixed(5),lon=+pos.coords.longitude.toFixed(5);let label='Current location';
+    try{const l=await reverseLabel(lat,lon);if(l)label='Current location ('+l+')';}catch(e){}
+    res({lat,lon,label});},
+  err=>rej(new Error(err.code===1?'Location permission is off. On iPhone: Settings → Privacy & Security → Location Services → Safari Websites. Or type a start.':'Couldn\'t get your location. Type a start instead.')),
+  {enableHighAccuracy:true,timeout:15000,maximumAge:60000});});}
+$('here').onclick=async()=>{const b=$('here');b.disabled=true;$('from').value='Finding your location…';
+  try{const p=await getHere();setPlace('from',p);map.setView([p.lat,p.lon],Math.max(map.getZoom(),11));autoPlan();}
+  catch(e){$('from').value=places.from?places.from.label:'';$('msg').innerHTML=`<div class="err">${esc(e.message)}</div>`;}
+  finally{b.disabled=false;}};
+
+// ---- Stop on the way, swap ----
+function syncVia(){$('viaRow').hidden=!places.via&&!$('viaRow').dataset.open;$('addVia').hidden=!$('viaRow').hidden;}
+$('addVia').onclick=()=>{$('viaRow').dataset.open=1;syncVia();$('via').focus();};
+$('viaX').onclick=()=>{delete $('viaRow').dataset.open;setPlace('via',null);syncVia();autoPlan();};
+$('swap').onclick=async()=>{let a=places.from;if(!a){try{a=await getHere();}catch(e){$('msg').innerHTML=`<div class="err">${esc(e.message)}</div>`;return;}}
+  const b=places.to;setPlace('from',b||null);setPlace('to',a);autoPlan();};
+
+// ---- Trip option chips ----
+const short=c=>c.name.replace(/^20\d\d /,'').replace(/ \((?!non)[^)]*\)$/,'');
+function syncChips(){
+  $('optCar').textContent=short(CARS[+carSel.value]);
+  $('optSoc').textContent=$('soc0').value+'%';$('soc0v').textContent=$('soc0').value+'%';
+  const dv=$('dep').value?new Date($('dep').value):null;
+  $('optDep').textContent=!dv||dv<Date.now()-6e4?'Now':dv.toDateString()===new Date().toDateString()?fmtClock(dv):dv.toLocaleString('en-NZ',{weekday:'short',hour:'numeric',minute:'2-digit'});
+  const v=$('after').value;$('optAfter').textContent=v==='charge'?`Charging, ${parseFloat($('afterKw').value)} kW`:v==='next'?`Driving on ${$('afterKm').value} km`:'Driving back';
+  $('carBtns').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.car===carSel.value));}
+function closeOpts(){document.querySelectorAll('.optp').forEach(p=>p.hidden=true);document.querySelectorAll('[data-opt]').forEach(b=>b.setAttribute('aria-expanded','false'));}
+document.querySelectorAll('[data-opt]').forEach(b=>b.onclick=()=>{const p=$('op-'+b.dataset.opt),open=p.hidden;closeOpts();if(open){p.hidden=false;b.setAttribute('aria-expanded','true');if(isSheet()&&detent==='peek')setDetent('mid');}});
+$('carBtns').innerHTML=CARS.map((c,i)=>c.mine?`<button type="button" data-car="${i}">${esc(c.name)}</button>`:'').join('');
+$('carBtns').querySelectorAll('button').forEach(b=>b.onclick=()=>{carSel.value=b.dataset.car;carSel.onchange();});
+$('socQuick').innerHTML=[30,50,70,80,90,100].map(v=>`<button type="button" data-v="${v}">${v}%</button>`).join('');
+$('socQuick').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('soc0').value=b.dataset.v;syncChips();autoPlan();});
+$('soc0').addEventListener('input',syncChips);$('soc0').addEventListener('change',autoPlan);
+const toLocalInput=d=>new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,16);
+const at=(days,h)=>{const d=new Date();d.setDate(d.getDate()+days);d.setHours(h,0,0,0);return d;};
+const DEPQ=[['Now',()=>null],['In 1 hour',()=>new Date(Date.now()+36e5)],['Tomorrow 7 am',()=>at(1,7)],['Tomorrow 9 am',()=>at(1,9)],['Tomorrow noon',()=>at(1,12)]];
+$('depQuick').innerHTML=DEPQ.map((q,i)=>`<button type="button" data-i="${i}">${q[0]}</button>`).join('');
+$('depQuick').querySelectorAll('button').forEach(b=>b.onclick=()=>{const d=DEPQ[+b.dataset.i][1]();$('dep').value=d?toLocalInput(d):'';syncChips();autoPlan();});
+$('dep').addEventListener('change',()=>{syncChips();autoPlan();});
+['after','afterKw','afterKm'].forEach(id=>$(id).addEventListener('change',()=>{syncChips();autoPlan();}));
+['socEnd','socChg','socMax','stopPref','sc','cap','wh','dckw','conn','load','temp','spd','corr'].forEach(id=>$(id).addEventListener('change',()=>{if(TRIP)autoPlan();}));
+
+// ---- Recent destinations ----
+function addRecent(p){if(!p||/^Current location/.test(p.label))return;const r=store.get('recents',[]).filter(x=>x.label!==p.label);r.unshift({lat:p.lat,lon:p.lon,label:p.label});store.set('recents',r.slice(0,8));drawRecents();}
+function recentRows(list){return list.map((p,i)=>{const [a,...b]=p.label.split(', ');return`<button type="button" data-r="${i}">${esc(a)}${b.length?`<small>${esc(b.join(', '))}</small>`:''}</button>`;}).join('');}
+function drawRecents(){const r=store.get('recents',[]);$('recents').innerHTML=recentRows(r.slice(0,5))||'<p class="note" style="margin:0 0 6px">Places you plan to will show here.</p>';
+  $('recents').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{setPlace('to',store.get('recents',[])[+b.dataset.r]);autoPlan();});}
+drawRecents();
+// show recents + saved trips when the destination box is empty and focused
+$('to').addEventListener('focus',()=>{if($('to').value.trim())return;const r=store.get('recents',[]),sv=store.get('saved',[]);if(!r.length&&!sv.length)return;const box=$('to-s');
+  box.innerHTML=r.slice(0,6).map((p,i)=>`<button type="button" data-r="${i}">${esc(p.label)}<span class="note"> · recent</span></button>`).join('')+sv.slice(0,4).map((t,i)=>`<button type="button" data-sv="${i}">★ ${esc(t.name)}</button>`).join('');
+  box.querySelectorAll('[data-r]').forEach(b=>b.onmousedown=b.ontouchstart=e=>{e.preventDefault();setPlace('to',r[+b.dataset.r]);box.style.display='none';$('to').blur();autoPlan();});
+  box.querySelectorAll('[data-sv]').forEach(b=>b.onmousedown=b.ontouchstart=e=>{e.preventDefault();const t=sv[+b.dataset.sv];setPlace('from',t.from);setPlace('via',t.via||null);setPlace('to',t.to);if(t.car!=null&&CARS[t.car]){carSel.value=t.car;carSel.onchange();}box.style.display='none';$('to').blur();syncVia();autoPlan();});
+  box.style.display='block';});
 
 const PRESETS=[
   ['New Plymouth → Auckland',{lat:-39.0579,lon:174.0752,label:'New Plymouth'},{lat:-36.8485,lon:174.7633,label:'Auckland'}],
@@ -672,7 +731,7 @@ const PRESETS=[
   ['Christchurch → Queenstown',{lat:-43.5321,lon:172.6362,label:'Christchurch'},{lat:-45.0312,lon:168.6626,label:'Queenstown'}],
   ['Napier → Taupō',{lat:-39.4928,lon:176.912,label:'Napier'},{lat:-38.6857,lon:176.0702,label:'Taupō'}]];
 $('presets').innerHTML=PRESETS.map((p,i)=>`<button data-i="${i}">${esc(p[0])}</button>`).join('');
-$('presets').querySelectorAll('button').forEach(b=>b.onclick=()=>{const p=PRESETS[+b.dataset.i];setPlace('from',p[1]);setPlace('via',null);setPlace('to',p[2]);});
+$('presets').querySelectorAll('button').forEach(b=>b.onclick=()=>{const p=PRESETS[+b.dataset.i];setPlace('from',p[1]);setPlace('via',null);setPlace('to',p[2]);syncVia();autoPlan();});
 
 // ---- Charging prices ----
 const TARIFF_DEF={chargenet:.80,chargenetHPC:.94,z:.90,bp:.90,zero:.75,teslaOwner:.74,teslaGuest:.92,other:.85,home:.25};
@@ -694,7 +753,7 @@ function drawSaved(){let sv=store.get('saved',[]);
   if(sv.some(t=>!t.v2)){sv=sv.map(t=>{const fx=p=>p?{...p,label:fixLabel(p.label)}:p;const n={...t,from:fx(t.from),via:fx(t.via),to:fx(t.to),v2:1};
     if(/^[\d\w]{1,4} →|→ [\d\w]{1,4}$/.test(t.name)||/^Here →|→ Here$/.test(t.name))n.name=shortName(n.from)+' → '+shortName(n.to);return n;});store.set('saved',sv);}
   $('saved').innerHTML=sv.map((t,i)=>`<span class="sv"><button data-i="${i}" type="button">★ ${esc(t.name)}</button><button data-del="${i}" type="button" aria-label="Remove ${esc(t.name)}">×</button></span>`).join('');
-  $('saved').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const t=store.get('saved',[])[+b.dataset.i];if(!t)return;setPlace('from',t.from);setPlace('via',t.via||null);setPlace('to',t.to);if(t.car!=null&&CARS[t.car]){carSel.value=t.car;carSel.onchange();}});
+  $('saved').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const t=store.get('saved',[])[+b.dataset.i];if(!t)return;setPlace('from',t.from);setPlace('via',t.via||null);setPlace('to',t.to);if(t.car!=null&&CARS[t.car]){carSel.value=t.car;carSel.onchange();}syncVia();autoPlan();});
   $('saved').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const v=store.get('saved',[]);v.splice(+b.dataset.del,1);store.set('saved',v);drawSaved();});}
 $('saveTrip').onclick=()=>{
   if(!places.from||!places.to){$('msg').innerHTML='<div class="err">Set a start and destination first.</div>';return;}
@@ -789,7 +848,7 @@ $('lyAC').onchange=e=>e.target.checked?layer.ac.addTo(map):map.removeLayer(layer
 $('lyAll').onchange=e=>e.target.checked?layer.other.addTo(map):map.removeLayer(layer.other);
 async function initChargers(force){
   $('status').textContent='Loading chargers…';
-  try{const src=await loadChargers(force);drawChargers();
+  try{const src=await loadChargers(force);drawChargers();if(wantPlan){wantPlan=false;autoPlan();}
     const dc=SITES.filter(s=>s.isDC).length;const st=()=>$('status').textContent=`${dc} fast sites${TESLA.length?' + '+TESLA.length+' Superchargers':''}${src==='cached'?' (cached)':''}`;st();
     loadTesla(force).then(()=>{drawChargers();st();}).catch(()=>{});}
   catch(e){$('status').textContent='Charger feed unavailable';
@@ -930,19 +989,25 @@ async function computeTrip({from,via,to,soc0,adj,exclude},say=()=>{}){
   if(!P.ok&&o.socEnd>baseEnd){for(let n=o.socEnd-10;;n-=10){o.socEnd=Math.max(baseEnd,n);P=plan(S,prof,cands,car,o);if(P.ok||o.socEnd===baseEnd)break;}o.goal.short=true;}
   let viaK=-1;if(via){let b=1e9;S.forEach((q,k)=>{const d=hav(q.lat,q.lon,via.lat,via.lon);if(d<b){b=d;viaK=k;}});}
   const trip={S,prof,P,car,o,via,viaK,x:{elevOk,wxOk,amenOk,temp,tempAuto,tot,cands}};saveTrip(trip);return trip;}
+let planning=false,planAgain=false;
 async function run(){
-  const btn=$('go');$('msg').innerHTML='';
-  if(!places.from||!places.to){$('msg').innerHTML='<div class="err">Pick a start and destination from the suggestions, or tap the map.</div>';return;}
-  if(!SITES.length){$('msg').innerHTML='<div class="err">Charger data hasn\'t loaded yet.</div>';return;}
-  btn.disabled=true;const say=t=>btn.innerHTML=`<span class="spin"></span> ${t}`;
+  if(!places.to)return;
+  if(planning){planAgain=true;return;}
+  const say=t=>$('msg').innerHTML=`<p class="status"><span class="spin dk"></span>${esc(t)}</p>`;
+  if(!SITES.length){say('Loading chargers…');wantPlan=true;return;}
+  planning=true;$('go').hidden=true;closeOpts();
   try{
+    if(!places.from){say('Finding your location…');setPlace('from',await getHere());}
     TRIP=await computeTrip({from:places.from,via:places.via,to:places.to},say);
+    $('msg').innerHTML='';addRecent(places.to);
     drawRoute(TRIP.S,TRIP.P);
     render(TRIP.S,TRIP.prof,TRIP.P,TRIP.car,TRIP.o,TRIP.x);
     if(!TRIP.x.amenOk&&TRIP.P.ok&&TRIP.P.stops.length){const t=TRIP;
       setTimeout(async()=>{try{await addAmenities(t.P.stops.map(s=>({site:s.node.site})));if(TRIP===t&&!D){t.x.amenOk=true;saveTrip(t);render(t.S,t.prof,t.P,t.car,t.o,t.x);}}catch(e){}},4000);}
-  }catch(e){$('msg').innerHTML=`<div class="err">${esc(e.message||e)}</div>`;}
-  finally{btn.disabled=false;btn.textContent='Plan route';}}
+  }catch(e){$('msg').innerHTML=`<div class="err">${esc(e.message||e)}</div>`;$('go').hidden=false;$('go').textContent='Try again';}
+  finally{planning=false;if(planAgain){planAgain=false;run();}}}
+let apT=null,wantPlan=false;
+function autoPlan(){clearTimeout(apT);apT=setTimeout(()=>{if(places.to)run();},300);}
 
 function drawRoute(S,P){
   if(routeLayer)map.removeLayer(routeLayer);if(stopLayer)map.removeLayer(stopLayer);
@@ -990,7 +1055,7 @@ function render(S,prof,P,car,o,x){
     <ul class="leg">${rows}</ul>
     <p class="note">Estimates only. Check charger status before you rely on it; EVRoam shows operator-reported status.${'serviceWorker' in navigator?' Saved for offline use.':''}</p></div>`;
   drawChart(S,prof,P,car,o);
-  $('drive-go').onclick=startDrive;
+  $('drive-go').onclick=startDrive;$('saveCard').hidden=false;
   if(D)return;
   if(isSheet()){setDetent('mid');requestAnimationFrame(()=>{sBody.scrollTo({top:out.offsetTop-sBody.offsetTop-4,behavior:'smooth'});fitView(L.latLngBounds(S.map(p=>[p.lat,p.lon])));});}
   else out.scrollIntoView({behavior:'smooth',block:'start'});}
@@ -1213,10 +1278,11 @@ if(VIEW){
     drawV();await poll();setInterval(poll,15000);setInterval(drawV,30000);})();
 }
 
+syncChips();syncVia();
 // ---- Restore last plan (works offline) + service worker ----
 if(!VIEW){const lt=store.get('lastTrip',null);
   if(lt&&Date.now()-lt.saved<4*864e5&&lt.trip&&lt.places&&lt.places.from&&lt.places.to){
-    places=lt.places;['from','via','to'].forEach(f=>{if(places[f])places[f].label=fixLabel(places[f].label);$(f).value=places[f]?places[f].label:'';});
+    places=lt.places;['from','via','to'].forEach(f=>{if(places[f])places[f].label=fixLabel(places[f].label);$(f).value=places[f]?places[f].label:'';});syncVia();
     TRIP=lt.trip;try{drawRoute(TRIP.S,TRIP.P);render(TRIP.S,TRIP.prof,TRIP.P,TRIP.car,TRIP.o,TRIP.x);
       $('msg').innerHTML=`<p class="note" style="margin:8px 0 0">Showing your last plan from ${new Date(lt.saved).toLocaleString('en-NZ',{weekday:'short',hour:'numeric',minute:'2-digit'})}. Plan again for fresh charger and weather data.</p>`;}catch(e){TRIP=null;}}}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
