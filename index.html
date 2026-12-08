@@ -699,7 +699,7 @@ function startDrive(){
   $('dvMapSlot').appendChild($('map'));setTimeout(()=>map.invalidateSize(),50);
   posMk=L.circleMarker([TRIP.S[0].lat,TRIP.S[0].lon],{radius:9,color:'#fff',weight:3,fillColor:'#2f80ff',fillOpacity:1}).addTo(map);
   setFollow(true);
-  if(SIM){let i=0;D.sim=setInterval(()=>{const S=TRIP.S;i=Math.min(S.length-1,i+Math.max(1,Math.round(1.5/(S[1].km-S[0].km||1))));onFix(S[i].lat,S[i].lon,5);},1000);}
+  if(SIM){let i=0;const S=TRIP.S,st=Math.max(1,Math.round(1.5/(S[1].km-S[0].km||1)));D.sim=setInterval(()=>{i=Math.min(S.length-1,i+st);onFix(S[i].lat,S[i].lon,5);},1000);}
   else if(navigator.geolocation){D.watch=navigator.geolocation.watchPosition(p=>onFix(p.coords.latitude,p.coords.longitude,p.coords.accuracy),
     e=>{$('dvGps').textContent=e.code===1?'Location blocked':'No GPS fix';$('dvGps').className='dv-gps bad';},{enableHighAccuracy:true,maximumAge:5000,timeout:30000});}
   else $('dvGps').textContent='No GPS in this browser';
