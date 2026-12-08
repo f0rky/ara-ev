@@ -39,6 +39,9 @@ header .st{margin-left:auto;font-size:13px;text-align:right;opacity:.9}
 .seg button{min-height:34px;border-radius:8px;background:transparent;color:var(--ink);font-size:14px;font-weight:600;padding:0}
 .seg button[aria-selected=true]{background:light-dark(#fff,#636366);box-shadow:0 1px 4px #0002}
 [data-pane][hidden]{display:none}
+#toast{position:fixed;left:50%;top:calc(var(--sat) + 8px);transform:translate(-50%,-14px);z-index:1045;display:flex;align-items:center;gap:8px;max-width:calc(100% - 140px);padding:8px 14px;border-radius:18px;background:var(--sheet);color:var(--ink);font-size:14px;font-weight:500;box-shadow:0 4px 18px #0003;-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}#toast.err{color:var(--red)}
+@media(min-width:900px){#toast{display:none}}
 .fab{position:fixed;right:12px;top:calc(var(--sat) + 40px);z-index:1040;display:flex;flex-direction:column;gap:8px}
 .fab button{width:46px;height:46px;min-height:0;border-radius:23px;padding:0;display:grid;place-items:center;background:var(--sheet);color:var(--tint);box-shadow:0 2px 10px #0003;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 @media(min-width:900px){.fab{top:70px;position:absolute}}
@@ -46,8 +49,7 @@ header .st{margin-left:auto;font-size:13px;text-align:right;opacity:.9}
 /* ---------- iPhone: full-screen map with a draggable bottom sheet ---------- */
 @media(max-width:899px){
   html,body{height:100%;overflow:hidden;overscroll-behavior:none;position:fixed;inset:0;width:100%}
-  header{position:fixed;top:calc(var(--sat) + 6px);left:10px;z-index:1040;border-radius:16px;padding:6px 12px 6px 6px;gap:8px;background:rgba(11,78,162,.9);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 4px 16px #0003;max-width:calc(100% - 80px)}
-  header .logo{width:28px;height:28px;border-radius:8px}header h1{font-size:16px}header small{display:none}header .st{font-size:12px;margin-left:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  header{display:none}
   .app{display:block}
   #map{position:fixed;inset:0;height:auto;min-height:0}
   .leaflet-control-zoom{display:none}
@@ -225,6 +227,7 @@ details.am{margin-top:4px}details.am summary{min-height:30px;font-weight:400}det
         <label><input type="checkbox" id="lyAll"> Incompatible plugs</label>
       </div>
       <p class="note"><span style="color:#0b4ea2">●</span> Fast DC &nbsp;<span style="color:#e31937">●</span> Tesla Supercharger &nbsp;<span style="color:#7a4fc1">●</span> AC &nbsp;<span style="color:#d62f2f">○</span> Offline</p>
+      <p class="note" id="chgStatus" style="margin-bottom:0">Loading chargers…</p>
       <p class="note" style="margin-bottom:0">Charger data: NZTA EVRoam (live operator feed) and supercharge.info (Tesla). Routing: OSRM / OpenStreetMap. Elevation and weather: Open-Meteo. <button class="sm" id="refresh">Refresh chargers</button></p>
     </div>
     <div class="card"><h2>Install</h2><p class="note" style="margin:0">On iPhone: open in Safari, tap Share, then <b>Add to Home Screen</b>. Ara then opens full screen like an app and keeps your last plan for areas with no coverage.</p></div>
@@ -232,6 +235,7 @@ details.am{margin-top:4px}details.am summary{min-height:30px;font-weight:400}det
     </div>
   </div>
 </div>
+<div id="toast" role="status" aria-live="polite"></div>
 <div class="fab"><button type="button" id="fabLoc" aria-label="Show my location"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7 2.5 2.5 7z"/></svg></button><button type="button" id="fabFit" aria-label="Show the whole route"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
 
 <div id="drive" hidden>
@@ -847,17 +851,27 @@ function drawChargers(){
 $('lyDC').onchange=e=>e.target.checked?layer.dc.addTo(map):map.removeLayer(layer.dc);
 $('lyAC').onchange=e=>e.target.checked?layer.ac.addTo(map):map.removeLayer(layer.ac);
 $('lyAll').onchange=e=>e.target.checked?layer.other.addTo(map):map.removeLayer(layer.other);
+// Status: full text in the desktop header and in Settings; on iPhone a small toast only while busy or on errors
+let toastT=null;
+function setStatus(text,mode='quiet'){
+  $('status').textContent=text;$('chgStatus').textContent=text;
+  const t=$('toast');clearTimeout(toastT);
+  if(mode==='quiet'){t.classList.remove('show');return;}
+  t.className='show'+(mode==='err'?' err':'');t.innerHTML=(mode==='busy'?'<span class="spin dk"></span>':'')+esc(text);
+  if(mode==='ok')toastT=setTimeout(()=>t.classList.remove('show'),2500);
+  if(mode==='err')toastT=setTimeout(()=>t.classList.remove('show'),8000);}
 async function initChargers(force){
-  $('status').textContent='Loading chargers…';
+  const cachedOk=!force&&store.get('sites',null);setStatus('Loading chargers…',cachedOk?'quiet':'busy');
   try{const src=await loadChargers(force);drawChargers();if(wantPlan){wantPlan=false;autoPlan();}
-    const dc=SITES.filter(s=>s.isDC).length;const st=()=>$('status').textContent=`${dc} fast sites${TESLA.length?' + '+TESLA.length+' Superchargers':''}${src==='cached'?' (cached)':''}`;st();
-    loadTesla(force).then(()=>{drawChargers();st();}).catch(()=>{});}
-  catch(e){$('status').textContent='Charger feed unavailable';
+    const dc=SITES.filter(s=>s.isDC).length,upd=(store.get('sites',null)||{}).t;
+    const st=m=>setStatus(`${dc} fast charging sites${TESLA.length?' + '+TESLA.length+' Superchargers':''}${upd?' · updated '+fmtClock(new Date(upd)):''}`,m);st(src==='cached'?'quiet':'ok');
+    loadTesla(force).then(()=>{drawChargers();st('quiet');}).catch(()=>{});}
+  catch(e){setStatus('Charger feed unavailable','err');
     const sandboxed=location.protocol==='file:'||window.origin==='null'||window.self!==window.top;
     $('msg').innerHTML=`<div class="err">Couldn't load EVRoam chargers: ${esc(e.message)}.${sandboxed?'<br><br>This page looks like it is running inside a preview or as a local file, which blocks live data. Open it from a web server (any http/https host) instead.':''} <button class="sm" id="retry">Retry</button></div>`;
     $('retry').onclick=()=>{$('msg').innerHTML='';initChargers(true);};}}
 $('refresh').onclick=()=>initChargers(true);
-if(!new URLSearchParams(location.search).get('share'))initChargers(false);else $('status').textContent='Live trip';
+if(!new URLSearchParams(location.search).get('share'))initChargers(false);else setStatus('Live trip');
 
 // ---- Routing ----
 async function getRoute(pts){
@@ -1279,6 +1293,8 @@ if(VIEW){
     drawV();await poll();setInterval(poll,15000);setInterval(drawV,30000);})();
 }
 
+$('toast').onclick=()=>$('toast').classList.remove('show');
+addEventListener('offline',()=>setStatus('Offline · using your saved plan','err'));
 syncChips();syncVia();
 // ---- Restore last plan (works offline) + service worker ----
 if(!VIEW){const lt=store.get('lastTrip',null);
