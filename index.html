@@ -2,26 +2,28 @@
 <html lang="en-NZ">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Ara EV Planner</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#0b4ea2">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Ara EV">
 <meta name="description" content="EV route planner for Aotearoa New Zealand: NZ vehicles, live EVRoam chargers, elevation and temperature aware charge-stop planning.">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE: practical road tool. IDEA: NZ road guide signage (blue EV sign, yellow advisory).
    PICTURE: the map + route with numbered charge stops. COLOUR: sign blue, white, advisory yellow.
    TYPE: Overpass (highway lettering). LAYOUT: map-first on phone, side panel on desktop. */
-:root{color-scheme:light dark;--bg:light-dark(#f3f5f8,#0c121c);--card:light-dark(#fff,#151e2c);--ink:light-dark(#0f1a2a,#e8eef7);--mut:light-dark(#5b6b80,#93a3b8);--line:light-dark(#dbe2ea,#263347);--blue:#0b4ea2;--blue2:light-dark(#e6eefa,#16294a);--yel:#ffc72c;--red:#d62f2f;--grn:#1a8f4c}
+:root{color-scheme:light dark;--bg:light-dark(#f2f2f7,#000);--card:light-dark(#fff,#1c1c1e);--ink:light-dark(#000,#fff);--mut:light-dark(#6e6e73,#98989f);--line:light-dark(#e2e2e7,#38383a);--blue:#0b4ea2;--tint:light-dark(#0b4ea2,#5b9dff);--blue2:light-dark(#e8eff9,#16263f);--sheet:light-dark(rgba(242,242,247,.94),rgba(22,22,24,.92));--yel:#ffc72c;--red:#d62f2f;--grn:#1a8f4c;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%}
-body{background:var(--bg);color:var(--ink);font:16px/1.45 Overpass,system-ui,sans-serif;overflow-x:clip}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,'SF Pro Text',system-ui,'Segoe UI',Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+button,select,summary,.seg,.sheet-head{touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button:active{opacity:.75}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 header{background:var(--blue);color:#fff;display:flex;align-items:center;gap:12px;padding:10px 16px;position:sticky;top:0;z-index:1000}
 header .logo{width:34px;height:34px;border-radius:7px;background:#fff;display:grid;place-items:center;flex:none}
@@ -31,26 +33,51 @@ header .st{margin-left:auto;font-size:13px;text-align:right;opacity:.9}
 .app{display:grid;grid-template-columns:minmax(0,1fr)}
 #map{height:46vh;min-height:280px;background:var(--line)}
 .panel{padding:14px}
-@media(min-width:900px){.app{grid-template-columns:420px minmax(0,1fr);height:calc(100vh - 54px)}.panel{order:-1;overflow:auto;height:100%}#map{height:100%}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
-.card h2{font-size:15px;margin:0 0 10px;font-weight:800;display:flex;align-items:center;gap:8px}
+@media(min-width:900px){.app{grid-template-columns:420px minmax(0,1fr);height:calc(100vh - 54px)}.panel{order:-1;height:100%;display:flex;flex-direction:column;padding:0}.sheet-body{flex:1;overflow:auto;padding:12px 14px}.sheet-head{padding:12px 14px 0}#map{height:100%}.grab{display:none}}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:light-dark(#e3e3e8,#2c2c2e);border-radius:10px;padding:2px;gap:2px}
+.seg button{min-height:34px;border-radius:8px;background:transparent;color:var(--ink);font-size:14px;font-weight:600;padding:0}
+.seg button[aria-selected=true]{background:var(--card);box-shadow:0 1px 4px #0002}
+[data-pane][hidden]{display:none}
+.fab{position:fixed;right:12px;top:calc(var(--sat) + 40px);z-index:1040;display:flex;flex-direction:column;gap:8px}
+.fab button{width:46px;height:46px;min-height:0;border-radius:23px;padding:0;display:grid;place-items:center;background:var(--sheet);color:var(--tint);box-shadow:0 2px 10px #0003;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+@media(min-width:900px){.fab{top:70px;position:absolute}}
+@media (prefers-color-scheme:dark){.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}.leaflet-container{background:#1a1d22}}
+/* ---------- iPhone: full-screen map with a draggable bottom sheet ---------- */
+@media(max-width:899px){
+  html,body{height:100%;overflow:hidden;overscroll-behavior:none;position:fixed;inset:0;width:100%}
+  header{position:fixed;top:calc(var(--sat) + 6px);left:10px;z-index:1040;border-radius:16px;padding:6px 12px 6px 6px;gap:8px;background:rgba(11,78,162,.9);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 4px 16px #0003;max-width:calc(100% - 80px)}
+  header .logo{width:28px;height:28px;border-radius:8px}header h1{font-size:16px}header small{display:none}header .st{font-size:12px;margin-left:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .app{display:block}
+  #map{position:fixed;inset:0;height:auto;min-height:0}
+  .leaflet-control-zoom{display:none}
+  .leaflet-top{top:var(--sat)}
+  .panel{position:fixed;left:0;right:0;bottom:0;height:calc(100dvh - var(--sat) - 10px);z-index:1050;background:var(--sheet);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);border-radius:14px 14px 0 0;box-shadow:0 -4px 30px #0003;display:flex;flex-direction:column;padding:0;transform:translateY(55%);transition:transform .38s cubic-bezier(.22,1,.36,1);will-change:transform}
+  .panel.dragging{transition:none}
+  .sheet-head{flex:none;padding:6px 14px 10px;touch-action:none;cursor:grab}
+  .grab{width:38px;height:5px;border-radius:3px;background:var(--mut);opacity:.45;margin:0 auto 9px}
+  .sheet-body{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:2px 14px calc(var(--sab) + 28px)}
+  .card{margin-bottom:10px}
+}
+.card{background:var(--card);border:0;border-radius:14px;padding:14px;margin-bottom:12px}
+.card h2{font-size:17px;margin:0 0 8px;font-weight:700;display:flex;align-items:center;gap:8px}
 label{display:block;font-size:13px;color:var(--mut);margin:8px 0 3px}
 input,select,button{font:inherit;font-size:16px;color:inherit}
-input,select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
-input:focus,select:focus,button:focus-visible{outline:3px solid var(--yel);outline-offset:1px}
+input,select{width:100%;min-height:44px;padding:8px 11px;border:0;border-radius:10px;background:var(--bg);-webkit-appearance:none;appearance:none}
+select{background-image:linear-gradient(45deg,transparent 50%,var(--mut) 50%),linear-gradient(135deg,var(--mut) 50%,transparent 50%);background-position:calc(100% - 16px) 50%,calc(100% - 11px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:28px}
+input:focus,select:focus{outline:2px solid var(--tint);outline-offset:0}button:focus-visible{outline:3px solid var(--yel);outline-offset:1px}
 .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);padding:8px 12px;cursor:pointer}
-button.go{background:var(--blue);color:#fff;border:0;font-weight:800;width:100%;font-size:17px;margin-top:12px}
+button{min-height:44px;border-radius:10px;border:0;background:var(--blue2);color:var(--tint);padding:8px 12px;cursor:pointer;font-weight:600}
+button.go{background:var(--blue);color:#fff;border:0;font-weight:600;width:100%;font-size:17px;margin-top:12px;min-height:50px;border-radius:12px}
 button.go:disabled{opacity:.6}
 button.sm{min-height:36px;font-size:14px;padding:4px 10px}
 .loc{position:relative}
-.locrow{display:flex;gap:6px}.locrow button{flex:none;width:44px;padding:0;display:grid;place-items:center;color:var(--blue)}
+.locrow{display:flex;gap:6px}.locrow button{flex:none;width:44px;padding:0;display:grid;place-items:center;color:var(--tint)}
 :root[data-theme=dark] .locrow button{color:#9cc2ff}
-.sug{position:absolute;left:0;right:0;top:100%;z-index:1200;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0003;display:none}
-.sug button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;font-size:14px;min-height:42px}
+.sug{position:absolute;left:0;right:0;top:100%;z-index:1200;background:var(--card);border-radius:12px;box-shadow:0 10px 30px #0004;display:none;overflow:hidden}
+.sug button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;font-size:15px;min-height:46px;background:transparent;color:var(--ink);font-weight:400}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.chips button{min-height:34px;font-size:13px;padding:3px 10px;border-radius:20px;background:var(--blue2);border-color:transparent}
+.chips button{min-height:34px;font-size:14px;padding:3px 12px;border-radius:17px;background:var(--blue2);border-color:transparent}
 details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:36px;display:flex;align-items:center}
 .note{font-size:13px;color:var(--mut)}
 .err{background:light-dark(#fdeaea,#3a1616);border:1px solid var(--red);color:inherit;border-radius:8px;padding:10px;font-size:14px;margin-top:10px}
@@ -69,8 +96,8 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:36px;di
 .fig{position:relative;height:170px;margin-top:8px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
 .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:4px;background:var(--blue2);margin-right:4px;white-space:nowrap}
 .tag.w{background:var(--yel);color:#111}
-.chg-pop b{font-size:14px}.chg-pop{font:13px/1.4 Overpass,sans-serif}
-.num-ic{background:var(--blue);color:#fff;border:2px solid #fff;border-radius:50%;display:grid;place-items:center;font:800 13px Overpass,sans-serif;box-shadow:0 2px 6px #0006}
+.chg-pop b{font-size:14px}.chg-pop{font:13px/1.4 -apple-system,system-ui,sans-serif}
+.num-ic{background:var(--blue);color:#fff;border:2px solid #fff;border-radius:50%;display:grid;place-items:center;font:700 13px -apple-system,system-ui,sans-serif;box-shadow:0 2px 6px #0006}
 .num-ic.s{background:var(--grn)}.num-ic.e{background:#111;color:var(--yel)}
 .chips .sv{display:inline-flex;border-radius:20px;background:var(--blue2);overflow:hidden}.chips .sv button{border-radius:0;background:transparent}.chips .sv button+button{padding:3px 9px;opacity:.6}
 .hist{list-style:none;margin:0;padding:0}.hist li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.hist span{color:var(--mut);white-space:nowrap}
@@ -78,7 +105,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:36px;di
 .cost{font-weight:700}
 .goal{margin-top:4px;font-size:13px;background:var(--blue2);border-radius:8px;padding:6px 8px}
 details.am{margin-top:4px}details.am summary{min-height:30px;font-weight:400}details.am ul{margin:4px 0 0;padding-left:18px;font-size:13px}
-#viewer{display:none}body.view .panel>*:not(#viewer){display:none}body.view #viewer{display:block}
+#viewer{display:none}body.view [data-pane]>*:not(#viewer){display:none}body.view #viewer{display:block}body.view .seg{display:none}
 .toggles{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;margin-top:6px}
 .toggles label{display:flex;align-items:center;gap:6px;margin:0;color:inherit;font-size:14px}
 .toggles input{width:20px;min-height:20px}
@@ -94,7 +121,12 @@ details.am{margin-top:4px}details.am summary{min-height:30px;font-weight:400}det
 </header>
 <div class="app">
   <div id="map"></div>
-  <div class="panel">
+  <div class="panel" id="sheet">
+    <div class="sheet-head" id="sheetHead"><div class="grab"></div>
+      <div class="seg" role="tablist"><button type="button" role="tab" data-tab="plan" aria-selected="true">Plan</button><button type="button" role="tab" data-tab="trips" aria-selected="false">Trips</button><button type="button" role="tab" data-tab="settings" aria-selected="false">Settings</button></div>
+    </div>
+    <div class="sheet-body" id="sheetBody">
+    <section data-pane="plan">
     <div id="viewer" class="card">
       <h2>Live trip</h2>
       <div id="vwBody"><p class="note">Connecting…</p></div>
@@ -150,7 +182,8 @@ details.am{margin-top:4px}details.am summary{min-height:30px;font-weight:400}det
     </div>
 
     <div id="out"></div>
-
+    </section>
+    <section data-pane="trips" hidden>
     <div class="card" id="histCard">
       <h2>Trip history</h2>
       <div id="learn"></div>
@@ -158,6 +191,8 @@ details.am{margin-top:4px}details.am summary{min-height:30px;font-weight:400}det
       <p class="note" style="margin:6px 0 0">Trips you drive in drive mode are logged on this device. Enter the car's battery % while driving and Ara learns your real consumption. <button class="sm" id="histClear" type="button">Clear</button></p>
     </div>
 
+    </section>
+    <section data-pane="settings" hidden>
     <div class="card">
       <details><summary>Charging prices (NZD per kWh)</summary>
         <div class="row" id="tariffs"></div>
@@ -175,15 +210,19 @@ details.am{margin-top:4px}details.am summary{min-height:30px;font-weight:400}det
       <p class="note"><span style="color:#0b4ea2">●</span> Fast DC &nbsp;<span style="color:#e31937">●</span> Tesla Supercharger &nbsp;<span style="color:#7a4fc1">●</span> AC &nbsp;<span style="color:#d62f2f">○</span> Offline</p>
       <p class="note" style="margin-bottom:0">Charger data: NZTA EVRoam (live operator feed) and supercharge.info (Tesla). Routing: OSRM / OpenStreetMap. Elevation and weather: Open-Meteo. <button class="sm" id="refresh">Refresh chargers</button></p>
     </div>
+    <div class="card"><h2>Install</h2><p class="note" style="margin:0">On iPhone: open in Safari, tap Share, then <b>Add to Home Screen</b>. Ara then opens full screen like an app and keeps your last plan for areas with no coverage.</p></div>
+    </section>
+    </div>
   </div>
 </div>
+<div class="fab"><button type="button" id="fabLoc" aria-label="Show my location"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7 2.5 2.5 7z"/></svg></button><button type="button" id="fabFit" aria-label="Show the whole route"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
 
 <div id="drive" hidden>
 <style>
-#drive{position:fixed;inset:0;z-index:3000;background:#0a0f18;color:#f2f6fc;display:grid;grid-template-rows:auto minmax(0,1fr);font-family:Overpass,system-ui,sans-serif}
+#drive{position:fixed;inset:0;z-index:3000;background:#0a0f18;color:#f2f6fc;display:grid;grid-template-rows:auto minmax(0,1fr);font-family:-apple-system,system-ui,sans-serif}
 #drive[hidden]{display:none}
-.dv-info{padding:14px 16px;overflow:auto;max-height:62vh}
-#dvMapSlot{position:relative;min-height:0}#dvMapSlot #map{position:absolute;inset:0;height:100%;min-height:0}
+.dv-info{padding:calc(var(--sat) + 10px) 16px 14px;overflow:auto;max-height:62vh}
+#dvMapSlot{position:relative;min-height:0}#dvMapSlot .leaflet-bottom{bottom:var(--sab)}#dvMapSlot #map{position:absolute;inset:0;height:100%;min-height:0}
 @media (min-width:760px) and (min-aspect-ratio:1/1){#drive{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(340px,42%) minmax(0,1fr)}.dv-info{max-height:none}}
 .dv-top{display:flex;align-items:center;gap:10px}.dv-top button{margin-left:auto}
 #drive button{background:#1b2638;color:#f2f6fc;border:1px solid #2c3b55;min-height:52px;font-size:17px;border-radius:10px;padding:8px 14px;font-weight:600}
@@ -491,6 +530,47 @@ let SITES=[],places={from:null,via:null,to:null},layer={},routeLayer=null,stopLa
 
 // ---- Map ----
 const map=L.map('map',{zoomControl:true}).setView([-40.9,174.0],5);
+// ---- Bottom sheet (iPhone) ----
+const sheet=$('sheet'),sHead=$('sheetHead'),sBody=$('sheetBody'),mq=matchMedia('(max-width:899px)');
+const isSheet=()=>mq.matches;let detent='mid';
+const DET=['full','mid','peek'];
+function detentY(d){const H=sheet.getBoundingClientRect().height;return d==='full'?0:d==='mid'?Math.round(H*.5):Math.max(0,H-150);}
+function setDetent(d){detent=d;sheet.style.transform=isSheet()?`translateY(${detentY(d)}px)`:'';}
+function sheetVisible(){return isSheet()?Math.max(0,innerHeight-sheet.getBoundingClientRect().top):0;}
+function fitView(b){if(!b.isValid())return;const top=isSheet()?70:30,bottom=isSheet()&&!(typeof D!=='undefined'&&D)?innerHeight-(innerHeight-sheet.getBoundingClientRect().height+detentY(detent))+20:30;
+  map.fitBounds(b,{paddingTopLeft:[24,top],paddingBottomRight:[isSheet()?64:30,bottom]});}
+let drg=null;
+const dStart=(y)=>{drg={y0:y,t0:performance.now(),base:detentY(detent),y:detentY(detent),moved:false};sheet.classList.add('dragging');};
+const dMove=(y)=>{if(!drg)return;const dy=y-drg.y0;if(Math.abs(dy)>4)drg.moved=true;let v=drg.base+dy;if(v<0)v=v/3;drg.y=v;sheet.style.transform=`translateY(${v}px)`;};
+const dEnd=(y)=>{if(!drg)return;sheet.classList.remove('dragging');const vel=(y-drg.y0)/Math.max(1,performance.now()-drg.t0);
+  let t;if(!drg.moved){t=detent==='full'?'mid':detent==='mid'?'full':'mid';}
+  else if(Math.abs(vel)>.45){const i=DET.indexOf(detent);t=DET[vel>0?Math.min(2,i+1):Math.max(0,i-1)];if(drg.y>detentY('mid')+40&&vel>0)t='peek';}
+  else t=DET.reduce((a,b)=>Math.abs(detentY(b)-drg.y)<Math.abs(detentY(a)-drg.y)?b:a);
+  drg=null;setDetent(t);};
+sHead.addEventListener('pointerdown',e=>{if(!isSheet()||e.target.closest('button'))return;sHead.setPointerCapture(e.pointerId);dStart(e.clientY);});
+sHead.addEventListener('pointermove',e=>dMove(e.clientY));
+sHead.addEventListener('pointerup',e=>dEnd(e.clientY));sHead.addEventListener('pointercancel',e=>dEnd(e.clientY));
+// drag the sheet from its content: pull down at the top to shrink, push up to expand before scrolling
+let tb=null;
+sBody.addEventListener('touchstart',e=>{if(!isSheet()||e.target.closest('input,select,textarea,.leaflet-container'))return;tb={y0:e.touches[0].clientY,on:false};},{passive:true});
+sBody.addEventListener('touchmove',e=>{if(!tb)return;const y=e.touches[0].clientY,dy=y-tb.y0;
+  if(!tb.on){if((dy>8&&sBody.scrollTop<=0&&detent!=='peek')||(dy<-8&&detent!=='full')){tb.on=true;dStart(y);}else if(Math.abs(dy)>8){tb=null;return;}else return;}
+  e.preventDefault();dMove(y);},{passive:false});
+sBody.addEventListener('touchend',e=>{if(tb&&tb.on)dEnd(e.changedTouches[0].clientY);tb=null;});
+sBody.addEventListener('focusin',e=>{if(isSheet()&&e.target.matches('input')&&detent!=='full')setDetent('full');});
+mq.addEventListener('change',()=>setDetent(detent));addEventListener('resize',()=>{if(!drg)setDetent(detent);});
+requestAnimationFrame(()=>setDetent('mid'));
+// tabs
+function showTab(t){document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
+  document.querySelectorAll('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==t);sBody.scrollTop=0;if(isSheet()&&detent==='peek')setDetent('mid');}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+// floating map buttons
+let meMk=null;
+$('fabLoc').onclick=()=>{if(!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude];
+  if(!meMk)meMk=L.circleMarker(ll,{radius:8,color:'#fff',weight:3,fillColor:'#2f80ff',fillOpacity:1}).addTo(map);else meMk.setLatLng(ll);
+  map.setView(ll,Math.max(map.getZoom(),13));},()=>{},{enableHighAccuracy:true,timeout:15000,maximumAge:60000});};
+$('fabFit').onclick=()=>{if(typeof TRIP!=='undefined'&&TRIP)fitView(L.latLngBounds(TRIP.S.map(p=>[p.lat,p.lon])));else map.setView([-40.9,174.0],5);};
+if(isSheet())map.attributionControl.setPosition('topright');
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
 ['dc','ac','other'].forEach(n=>layer[n]=L.layerGroup());
 layer.dc.addTo(map);
@@ -873,7 +953,7 @@ function drawRoute(S,P){
   L.marker([S[0].lat,S[0].lon],{icon:ic('A','s')}).addTo(stopLayer);
   L.marker([S[S.length-1].lat,S[S.length-1].lon],{icon:ic('B','e')}).addTo(stopLayer);
   if(P.ok)P.stops.forEach((s,i)=>L.marker([s.node.site.lat,s.node.site.lon],{icon:ic(i+1,''),zIndexOffset:500}).bindPopup(()=>popup(s.node.site)).addTo(stopLayer));
-  map.fitBounds(L.latLngBounds(S.map(p=>[p.lat,p.lon])),{padding:[30,30]});}
+  fitView(L.latLngBounds(S.map(p=>[p.lat,p.lon])));}
 
 function render(S,prof,P,car,o,x){
   const out=$('out');
@@ -912,7 +992,8 @@ function render(S,prof,P,car,o,x){
   drawChart(S,prof,P,car,o);
   $('drive-go').onclick=startDrive;
   if(D)return;
-  if(window.innerWidth<900)out.scrollIntoView({behavior:'smooth',block:'start'});}
+  if(isSheet()){setDetent('mid');requestAnimationFrame(()=>{sBody.scrollTo({top:out.offsetTop-sBody.offsetTop-4,behavior:'smooth'});fitView(L.latLngBounds(S.map(p=>[p.lat,p.lon])));});}
+  else out.scrollIntoView({behavior:'smooth',block:'start'});}
 
 function goalHtml(o,P,car,arr){const g=o.goal;if(!g)return'';
   if(g.short)return`<div class="goal"><b>You'd need ${g.need}% on arrival, but ${Math.round(P.endSoc)}% is the most this route allows.</b> Plan a charge at your destination or nearby.</div>`;
@@ -979,7 +1060,7 @@ function stopDrive(){
   try{D.wake&&D.wake.release();}catch(e){}
   D=null;if(posMk){map.removeLayer(posMk);posMk=null;}
   mapHome.parent.insertBefore($('map'),mapHome.next);$('drive').hidden=true;document.body.style.overflow='';
-  setTimeout(()=>{map.invalidateSize();if(TRIP)map.fitBounds(L.latLngBounds(TRIP.S.map(p=>[p.lat,p.lon])),{padding:[30,30]});},50);}
+  setTimeout(()=>{map.invalidateSize();if(TRIP)fitView(L.latLngBounds(TRIP.S.map(p=>[p.lat,p.lon])));},50);}
 function setFollow(v){if(!D)return;D.follow=v;$('dvFollow').setAttribute('aria-pressed',v);$('dvFollow').textContent=v?'Following':'Follow me';
   if(v&&D.pos)map.setView([D.pos.lat,D.pos.lon],Math.max(map.getZoom(),12));}
 map.on('dragstart',()=>{if(D)setFollow(false);});
@@ -1122,7 +1203,7 @@ if(VIEW){
         if(d.t==='r'){route=d;if(routeLayer)map.removeLayer(routeLayer);routeLayer=L.layerGroup().addTo(map);
           L.polyline(d.pts,{color:'#0b4ea2',weight:5,opacity:.85}).addTo(routeLayer);
           d.stops.forEach(([la,lo,nm],i)=>L.marker([la,lo],{icon:L.divIcon({className:'',html:`<div class="num-ic" style="width:26px;height:26px">${i+1}</div>`,iconSize:[26,26],iconAnchor:[13,13]})}).bindPopup(esc(nm)).addTo(routeLayer));
-          if(!last)map.fitBounds(L.latLngBounds(d.pts),{padding:[30,30]});}
+          if(!last)fitView(L.latLngBounds(d.pts));}
         else if(!last||d.ts>=last.ts){last=d;}
         since=m.id;}
       if(last&&last.lat!=null){const ll=[last.lat,last.lon];
