@@ -252,16 +252,16 @@ function resample(pts,step){
 function energyProfile(S,car,o){
   const tf=1+Math.min(.3,Math.max(0,18-o.temp)*.011)+Math.max(0,o.temp-30)*.006;
   const mass=car.kg+o.load, wf=1+o.load/car.kg*.35;
-  const E=[0],T=[0];let ferryH=0;
+  const E=[0],T=[0];let ferryH=0,ferryKm=0;
   for(let k=1;k<S.length;k++){
     const a=S[k-1],b=S[k],d=b.km-a.km;
-    if(b.ferry){E.push(E[k-1]);const h=d/25;T.push(T[k-1]+h);ferryH+=h;continue;}
+    if(b.ferry){E.push(E[k-1]);const h=d/25;T.push(T[k-1]+h);ferryH+=h;ferryKm+=d;continue;}
     const v=Math.max(10,b.v*o.speedPct/100);
     const c=car.wh*(.42+.58*(v/100)**2)*tf*wf*o.adj;
     let e=d*c/1000;const dh=b.ele-a.ele, pot=mass*9.81*dh/3.6e6;
     e+=dh>0?pot/.9:pot*.6;
     E.push(E[k-1]+e);T.push(T[k-1]+d/v);}
-  return{E,T,ferryH,tf};}
+  return{E,T,ferryH,ferryKm,tf};}
 
 function chargeMinutes(car,siteKW,s,t){
   let h=0;for(let x=Math.floor(s);x<Math.ceil(t);x++){
@@ -484,10 +484,14 @@ async function getRoute(pts){
   const steps=[];for(const leg of j.routes[0].legs)for(const s of leg.steps)steps.push({coords:s.geometry.coordinates,distance:s.distance,duration:s.duration,mode:s.mode});
   return steps;}
 async function addElevation(S){
-  for(let i=0;i<S.length;i+=100){const ch=S.slice(i,i+100);
-    const u=CFG.elev+'?latitude='+ch.map(p=>p.lat.toFixed(4)).join(',')+'&longitude='+ch.map(p=>p.lon.toFixed(4)).join(',');
-    const j=await(await fetch(u)).json();if(!j.elevation)throw new Error('elevation');
-    j.elevation.forEach((e,k)=>ch[k].ele=Math.max(0,e||0));}}
+  // one request of up to 100 points (Open-Meteo rate-limits per coordinate), interpolated along the route
+  const n=Math.min(100,S.length),idx=[...new Set(Array.from({length:n},(_,i)=>Math.round(i*(S.length-1)/Math.max(1,n-1))))];
+  const pts=idx.map(i=>S[i]);
+  const u=CFG.elev+'?latitude='+pts.map(p=>p.lat.toFixed(4)).join(',')+'&longitude='+pts.map(p=>p.lon.toFixed(4)).join(',');
+  const r=await fetch(u);const j=await r.json();if(!j.elevation)throw new Error(j.reason||'elevation');
+  const el=j.elevation.map(e=>Math.max(0,e||0));
+  for(let a=0;a<idx.length-1;a++){const i0=idx[a],i1=idx[a+1];for(let k=i0;k<=i1;k++)S[k].ele=el[a]+(el[a+1]-el[a])*(k-i0)/Math.max(1,i1-i0);}
+  if(idx.length===1)S[0].ele=el[0];}
 async function getTemp(p){
   const j=await(await fetch(CFG.wx+`?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m`)).json();
   return j.current?.temperature_2m;}
@@ -554,7 +558,7 @@ function render(S,prof,P,car,o,x){
       <div class="kpi"><b>${fmtH(P.totalH)}</b><span>total trip</span></div>
       <div class="kpi"><b>${Math.round(x.tot)} km</b><span>${P.stops.length} charge stop${P.stops.length===1?'':'s'}</span></div>
       <div class="kpi"><b>${fmtH(chargeMin/60)}</b><span>charging</span></div>
-      <div class="kpi"><b>${Math.round(used*1000/x.tot)} Wh/km</b><span>${used.toFixed(1)} kWh used</span></div>
+      <div class="kpi"><b>${Math.round(used*1000/Math.max(1,x.tot-prof.ferryKm))} Wh/km</b><span>${used.toFixed(1)} kWh used</span></div>
     </div>
     <div class="fig"><svg id="chart" aria-label="Battery and elevation along the route"></svg></div>
     <p class="note" style="margin:4px 0 0"><span class="tag">${x.tempAuto?'Forecast':'Set'} ${Math.round(x.temp)}°C</span>${x.elevOk?'<span class="tag">Elevation included</span>':'<span class="tag w">Elevation unavailable, assumed flat</span>'}${ferryNote}</p>
