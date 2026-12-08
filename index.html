@@ -106,6 +106,17 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:36px;di
 .hist{list-style:none;margin:0;padding:0}.hist li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.hist span{color:var(--mut);white-space:nowrap}
 .learn{background:var(--blue2);border-radius:10px;padding:10px;font-size:14px;margin-bottom:8px}
 .cost{font-weight:700}
+.forcar{font-size:14px;font-weight:500;color:var(--mut)}
+.garage{display:flex;flex-direction:column;gap:8px}
+.gv{background:var(--bg);border-radius:12px;padding:4px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;align-items:center}
+.gv.on{box-shadow:inset 0 0 0 2px var(--tint)}
+.gv-main{background:transparent;color:var(--ink);text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-weight:400;padding:8px 10px}
+.gv-main b{font-weight:600;font-size:16px}.gv-main span{font-size:13px;color:var(--mut);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.gv-ed{background:transparent;font-size:15px;min-height:40px;padding:0 12px}
+.gv-form{grid-column:1/-1;padding:4px 8px 10px}
+.gv-form .a{display:flex;gap:8px;margin-top:10px}.gv-form .a button{flex:1}.gv-form .del{background:light-dark(#fde8e8,#3a1616);color:var(--red)}
+.plate{font-style:normal;font:700 12px/1 -apple-system,system-ui,sans-serif;letter-spacing:.06em;padding:3px 6px;border-radius:4px;background:#fff;color:#111;border:1.5px solid #111}
+.found{background:var(--blue2);border-radius:12px;padding:10px 12px;margin-top:8px;font-size:14px}.found .a{display:flex;gap:8px;margin-top:8px}.found .a button{flex:1}
 .presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .presets button{min-height:62px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;background:var(--bg);color:var(--ink);font-weight:600;font-size:16px;border-radius:12px}
 .presets small{font-weight:400;font-size:12px;color:var(--mut)}
@@ -219,7 +230,16 @@ details.am{margin-top:4px}details.am summary{min-height:30px;font-weight:400}det
 
     </section>
     <section data-pane="settings" hidden>
-    <div class="card" id="planCard"><h2>How you like to drive</h2>
+    <div class="card" id="garageCard"><h2>Your garage</h2>
+      <p class="note" style="margin:-4px 0 8px">Each vehicle keeps its own driving style, limits and specs. Tap one to set it up.</p>
+      <div class="garage" id="garage"></div>
+      <form id="plateForm" class="locrow" style="margin-top:10px" autocomplete="off"><label for="plateIn" class="vh">Number plate</label><input id="plateIn" placeholder="Add by number plate" autocapitalize="characters" spellcheck="false" maxlength="8" style="text-transform:uppercase"><button type="submit" style="width:auto;padding:0 16px">Look up</button></form>
+      <div id="plateMsg"></div>
+      <details style="margin-top:8px" id="cjBox"><summary>CarJam API key</summary>
+        <p class="note">Plate lookups use CarJam's Absolute Basic Car Details (ABCD) API with your own key from carjam.co.nz. The key is stored only on this device, and each lookup is billed to your CarJam account.</p>
+        <input id="cjKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your CarJam API key"></details>
+    </div>
+    <div class="card" id="planCard"><h2>How you like to drive <small class="forcar" id="forCar"></small></h2>
       <div class="presets" role="group" aria-label="Driving style">
         <button type="button" data-style="relaxed"><span>Relaxed</span><small>Big buffers, comfy stops</small></button>
         <button type="button" data-style="balanced"><span>Balanced</span><small>Sensible defaults</small></button>
@@ -246,7 +266,7 @@ details.am{margin-top:4px}details.am summary{min-height:30px;font-weight:400}det
       <label for="stopPref">Charge stops</label><select id="stopPref"><option value="toilets">Toilets or café nearby</option><option value="meal">Food at meal times</option><option value="any">Fastest only</option></select>
       <label for="sc">Tesla Superchargers</label><select id="sc"><option value="prefer">Prefer Superchargers</option><option value="allow">Use when best</option><option value="avoid">Don't use</option></select>
     </div>
-    <div class="card"><details><summary>Vehicle specs &amp; conditions</summary>
+    <div class="card"><details><summary>Vehicle specs &amp; conditions&nbsp;<small class="forcar" id="forCar2"></small></summary>
       <div class="row">
           <div><label for="cap">Usable battery kWh</label><input id="cap" type="number" step="0.1"></div>
           <div><label for="wh">Highway Wh/km @100</label><input id="wh" type="number"></div>
@@ -718,19 +738,41 @@ map.on('click',e=>{
 
 function setPlace(f,p){places[f]=p;$(f).value=p?p.label:'';store.set('places',places);}
 
+// ---- Garage: your own vehicles (stable ids from 1000 up, built on a model template) ----
+const GBASE=1000;
+function loadGarage(){let g=store.get('garage',null);
+  if(!g){g=[];let n=0;CARS.forEach((c,i)=>{if(c&&c.mine)g.push({idx:GBASE+n++,name:c.name,plate:'',base:i});});store.set('garage',g);
+    const o=store.get('opts',null);if(o&&o.car!=null){const m=g.find(x=>x.base===o.car);if(m){o.car=m.idx;store.set('opts',o);}}}
+  return g;}
+function applyGarage(){CARS.forEach((c,i)=>{if(c&&i<GBASE)c.mine=false;});for(let i=CARS.length-1;i>=GBASE;i--)delete CARS[i];
+  for(const v of loadGarage()){const b=CARS[v.base]||CARS[0];CARS[v.idx]={...b,name:v.name,mine:true,plate:v.plate||'',info:v.info||null,tesla:/Tesla/.test(b.name)};}}
+applyGarage();
+const firstMine=()=>{const g=store.get('garage',[]);return g.length?g[0].idx:0;};
 // ---- Vehicles ----
 const carSel=$('car');
 const opt=(c,i)=>`<option value="${i}">${esc(c.name)}</option>`;
-carSel.innerHTML=`<optgroup label="Our cars">${CARS.map((c,i)=>c.mine?opt(c,i):'').join('')}</optgroup><optgroup label="All models">${CARS.map((c,i)=>c.mine?'':opt(c,i)).join('')}</optgroup>`;
+function renderCarSelect(){const v=carSel.value;
+  carSel.innerHTML=`<optgroup label="Your garage">${CARS.map((c,i)=>c&&c.mine?opt(c,i):'').join('')}</optgroup><optgroup label="All models">${CARS.map((c,i)=>c&&!c.mine?opt(c,i):'').join('')}</optgroup>`;
+  if(v&&CARS[+v])carSel.value=v;}
+renderCarSelect();
 function fillCar(i){const c=CARS[i];$('cap').value=c.kwh;$('wh').value=c.wh;$('dckw').value=c.dckw;$('conn').value=c.conn;}
 const saved=store.get('opts',null);
-carSel.value=saved?.car??CARS.findIndex(c=>c.mine);fillCar(+carSel.value);$('sc').value=saved?.sc||(CARS[+carSel.value].tesla?'prefer':'allow');
+carSel.value=saved?.car!=null&&CARS[saved.car]?saved.car:firstMine();fillCar(+carSel.value);
+var curCar=+carSel.value;$('sc').value=saved?.sc||(CARS[+carSel.value].tesla?'prefer':'allow');
 if(saved?.stopPref)$('stopPref').value=saved.stopPref;
 if(saved?.after){$('after').value=saved.after;if(saved.afterKw)$('afterKw').value=saved.afterKw;if(saved.afterKm!=null)$('afterKm').value=saved.afterKm;}
 const syncAfter=()=>{const v=$('after').value;$('afterKwBox').hidden=v!=='charge';$('afterKmBox').hidden=v!=='next';$('after').parentNode.style.gridColumn=v==='return'?'1 / -1':'';};
 $('after').addEventListener('change',syncAfter);syncAfter();
 if(saved)['soc0','socEnd','socChg','socMax','cap','wh','dckw','conn','load','spd','corr'].forEach(k=>{if(saved[k]!=null)$(k).value=saved[k];});
-carSel.onchange=()=>{fillCar(+carSel.value);$('sc').value=CARS[+carSel.value].tesla?'prefer':'allow';drawChargers();if(typeof syncChips==='function'){syncChips();autoPlan();}};
+carSel.onchange=()=>{saveProfile(curCar);curCar=+carSel.value;loadProfile(curCar);drawChargers();
+  if(typeof syncChips==='function'){syncChips();syncStyle();syncForCar();renderGarage();autoPlan();}};
+// ---- Per-vehicle settings ----
+const PROF_KEYS=['socChg','socEnd','socMax','stopPref','sc','cap','wh','dckw','conn','load','spd','corr'];
+function saveProfile(i=curCar){if(i==null||!CARS[i])return;const p=store.get('prof',{});p[i]={};PROF_KEYS.forEach(k=>p[i][k]=$(k).value);store.set('prof',p);}
+function loadProfile(i){fillCar(i);const p=store.get('prof',{})[i];
+  if(p)PROF_KEYS.forEach(k=>{if(p[k]!=null&&p[k]!=='')$(k).value=p[k];});
+  else{$('socChg').value=10;$('socEnd').value=15;$('socMax').value=80;$('stopPref').value='toilets';$('sc').value=CARS[i].tesla?'prefer':'allow';$('load').value=150;$('spd').value=100;$('corr').value=5;}
+  customOpen=false;}
 $('sc').onchange=drawChargers;
 $('conn').onchange=drawChargers;
 
@@ -739,6 +781,7 @@ function readOpts(){const n=(k,d)=>{const v=parseFloat($(k).value);return isFini
   const dv=$('dep').value?new Date($('dep').value).getTime():NaN;
   const o={after:$('after').value,afterKw:parseFloat($('afterKw').value)||7.4,afterKm:Math.max(0,n('afterKm',60)),depart:isFinite(dv)&&dv>Date.now()-36e5?dv:Date.now(),stopPref:$('stopPref').value,tempOverride:isFinite(parseFloat($('temp').value))?parseFloat($('temp').value):null,sc:$('sc').value,soc0:n('soc0',90),socEnd:n('socEnd',15),socChg:n('socChg',10),socMax:n('socMax',80),load:n('load',150),speedPct:n('spd',100),corr:n('corr',5),adj:1};
   o.socMax=Math.min(100,Math.max(o.socMax,o.socChg+10));
+  saveProfile(curCar);
   store.set('opts',{after:o.after,afterKw:$('afterKw').value,afterKm:o.afterKm,stopPref:o.stopPref,sc:o.sc,car:+carSel.value,soc0:o.soc0,socEnd:o.socEnd,socChg:o.socChg,socMax:o.socMax,cap:$('cap').value,wh:$('wh').value,dckw:$('dckw').value,conn:$('conn').value,load:o.load,spd:o.speedPct,corr:o.corr});
   return o;}
 
@@ -815,8 +858,9 @@ function syncChips(){
   $('carBtns').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.car===carSel.value));}
 function closeOpts(){document.querySelectorAll('.optp').forEach(p=>p.hidden=true);document.querySelectorAll('[data-opt]').forEach(b=>b.setAttribute('aria-expanded','false'));}
 document.querySelectorAll('[data-opt]').forEach(b=>b.onclick=()=>{const p=$('op-'+b.dataset.opt),open=p.hidden;if(!$('op-dep').hidden)commitDep();closeOpts();if(open){p.hidden=false;b.setAttribute('aria-expanded','true');if(isSheet()&&detent==='peek')setDetent('mid');}});
-$('carBtns').innerHTML=CARS.map((c,i)=>c.mine?`<button type="button" data-car="${i}">${esc(c.name)}</button>`:'').join('');
-$('carBtns').querySelectorAll('button').forEach(b=>b.onclick=()=>{carSel.value=b.dataset.car;carSel.onchange();});
+function renderCarBtns(){$('carBtns').innerHTML=CARS.map((c,i)=>c&&c.mine?`<button type="button" data-car="${i}">${esc(c.name)}${c.plate?`<br><em class="plate" style="margin-top:4px;display:inline-block">${esc(c.plate)}</em>`:''}</button>`:'').join('')||'<p class="note" style="grid-column:1/-1;margin:0">Add your cars in Settings → Your garage.</p>';
+  $('carBtns').querySelectorAll('button').forEach(b=>b.onclick=()=>{carSel.value=b.dataset.car;carSel.onchange();});}
+renderCarBtns();
 $('socQuick').innerHTML=[30,50,70,80,90,100].map(v=>`<button type="button" data-v="${v}">${v}%</button>`).join('');
 $('socQuick').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('soc0').value=b.dataset.v;syncChips();autoPlan();});
 $('soc0').addEventListener('input',syncChips);$('soc0').addEventListener('change',autoPlan);
@@ -867,6 +911,68 @@ Object.keys(BAR).forEach(hid=>{const h=$(hid);let drag=false;
 $('bat').addEventListener('click',e=>{const r=$('bat').getBoundingClientRect(),v=(e.clientX-r.left)/r.width*100,l=lim();
   const near=[['hMax',l.max],['hChg',l.chg],['hEnd',l.end]].sort((a,b)=>Math.abs(a[1]-v)-Math.abs(b[1]-v))[0][0];setLim(near,v);commitLim();});
 syncStyle();
+// ---- Garage UI ----
+function syncForCar(){const c=CARS[+carSel.value];const t=c?`for ${short(c)}`:'';$('forCar').textContent=t;$('forCar2').textContent=t;}
+function baseOptions(sel){return CARS.map((c,i)=>c&&i<GBASE&&c.name!=='Custom'?`<option value="${i}"${i===sel?' selected':''}>${esc(c.name)}</option>`:'').join('');}
+function renderGarage(){const g=store.get('garage',[]);
+  $('garage').innerHTML=g.map((v,k)=>`<div class="gv${String(v.idx)===carSel.value?' on':''}">
+    <button type="button" class="gv-main" data-use="${v.idx}"><b>${esc(v.name)}</b><span>${v.plate?`<em class="plate">${esc(v.plate)}</em>`:''}${esc(CARS[v.base]?'Specs: '+CARS[v.base].name:'')}</span></button>
+    <button type="button" class="gv-ed" data-ed="${k}">Edit</button>
+    <div class="gv-form" id="gf${k}" hidden>
+      <label for="gn${k}">Name</label><input id="gn${k}" value="${esc(v.name)}" maxlength="40">
+      <label for="gp${k}">Number plate</label><input id="gp${k}" value="${esc(v.plate||'')}" maxlength="8" autocapitalize="characters" style="text-transform:uppercase">
+      <label for="gb${k}">Specs based on</label><select id="gb${k}">${baseOptions(v.base)}</select>
+      <div class="a"><button type="button" class="del" data-del="${k}">Remove</button><button type="button" data-save="${k}">Save</button></div>
+    </div></div>`).join('')||'<p class="note" style="margin:0">No vehicles yet. Add one by number plate below.</p>';
+  $('garage').querySelectorAll('[data-use]').forEach(b=>b.onclick=()=>{carSel.value=b.dataset.use;carSel.onchange();});
+  $('garage').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>{const f=$('gf'+b.dataset.ed);f.hidden=!f.hidden;b.textContent=f.hidden?'Edit':'Close';});
+  $('garage').querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>{const k=+b.dataset.save,g=store.get('garage',[]),v=g[k];if(!v)return;
+    const nb=+$('gb'+k).value,baseChanged=nb!==v.base;v.name=$('gn'+k).value.trim()||v.name;v.plate=$('gp'+k).value.trim().toUpperCase();v.base=nb;store.set('garage',g);
+    if(baseChanged){const p=store.get('prof',{});if(p[v.idx])['cap','wh','dckw','conn'].forEach(f=>delete p[v.idx][f]);store.set('prof',p);}
+    refreshGarage();if(String(v.idx)===carSel.value){if(baseChanged){fillCar(v.idx);saveProfile();}syncChips();syncForCar();autoPlan();}});
+  $('garage').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const k=+b.dataset.del,g=store.get('garage',[]),v=g[k];if(!v)return;
+    if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to remove';return;}
+    g.splice(k,1);store.set('garage',g);const wasCur=String(v.idx)===carSel.value;refreshGarage();
+    if(wasCur){carSel.value=firstMine()||0;carSel.onchange();}});}
+function refreshGarage(){applyGarage();renderCarSelect();renderCarBtns();renderGarage();}
+renderGarage();syncForCar();
+
+// ---- Plate lookup (CarJam ABCD) ----
+$('cjKey').value=store.get('cjKey','');$('cjKey').onchange=()=>store.set('cjKey',$('cjKey').value.trim());
+const tc=w=>String(w||'').toLowerCase().replace(/\b[a-z0-9]+/g,x=>/\d/.test(x)?x.toUpperCase().replace(/KWH$/,'kWh'):(x.length<=3&&!['the','and'].includes(x))?x.toUpperCase():x[0].toUpperCase()+x.slice(1));
+function findVeh(o,d=0){if(!o||typeof o!=='object'||d>4)return null;if('make' in o&&'model' in o)return o;for(const v of Object.values(o)){const r=findVeh(v,d+1);if(r)return r;}return null;}
+async function carjam(plate){const key=store.get('cjKey','');if(!key)throw new Error('nokey');
+  for(let n=0;n<6;n++){
+    const r=await fetch('https://www.carjam.co.nz/a/vehicle:abcd?'+new URLSearchParams({key,plate}));const txt=await r.text();let j=null;try{j=JSON.parse(txt);}catch(_){}
+    if(j&&j.code!=null&&j.code<0)throw new Error(j.message||'CarJam error');
+    const v=findVeh(j);if(v)return v;
+    await new Promise(res=>setTimeout(res,(parseInt(r.headers.get('Refresh'))||3)*1000));}   // CarJam is still fetching from the register
+  throw new Error('CarJam is still looking this vehicle up. Try again in a minute.');}
+// pick the closest model template from make, model and submodel (e.g. "EXTENDED", "LONG RANGE", "62KWH")
+function matchModel(v){const t=[v.make,v.model,v.submodel].join(' ').toUpperCase().replace(/[^A-Z0-9. ]/g,' ');
+  let best=-1,bs=0;CARS.forEach((c,i)=>{if(!c||i>=GBASE||c.name==='Custom')return;const n=c.name.toUpperCase().replace(/[()\/]/g,' ');const mk=n.split(' ')[0];
+    if(!new RegExp('\\b'+mk+'\\b').test(t))return;let sc=3;
+    for(const tk of n.split(/\s+/).slice(1)){if(!tk)continue;if(/^\d+(\.\d+)?$/.test(tk)){if(new RegExp('\\b'+tk.split('.')[0]).test(t))sc+=2;}else if(tk.length>1&&new RegExp('\\b'+tk.replace('.','\\.')+'\\b').test(t))sc+=2;}
+    if(sc>bs){bs=sc;best=i;}});
+  return bs>=5?best:-1;}
+function addToGarage(entry){const g=store.get('garage',[]);const idx=Math.max(GBASE-1,...g.map(x=>x.idx),...Object.keys(CARS).map(Number).filter(n=>n>=GBASE))+1;
+  g.push({idx,...entry});store.set('garage',g);refreshGarage();carSel.value=idx;carSel.onchange();return idx;}
+$('plateForm').onsubmit=async e=>{e.preventDefault();const plate=$('plateIn').value.replace(/\s+/g,'').toUpperCase();const box=$('plateMsg');
+  if(!/^[A-Z0-9]{1,8}$/.test(plate)){box.innerHTML='<div class="err">Enter a number plate (letters and numbers only).</div>';return;}
+  if(!store.get('cjKey','')){$('cjBox').open=true;
+    box.innerHTML=`<div class="found">Plate lookups need a CarJam API key (above). Or add <b>${esc(plate)}</b> yourself:<div class="a"><select id="manBase">${baseOptions(0)}</select></div><div class="a"><button type="button" id="manAdd">Add ${esc(plate)}</button></div></div>`;
+    $('manAdd').onclick=()=>{const b=+$('manBase').value;addToGarage({name:CARS[b].name,plate,base:b});box.innerHTML='';$('plateIn').value='';};return;}
+  box.innerHTML='<p class="status"><span class="spin dk"></span>Looking up '+esc(plate)+'…</p>';
+  try{const v=await carjam(plate);const year=v.year_of_manufacture||v.year||'',sub=v.submodel||v.sub_model||'';
+    const name=[year,tc(v.make),tc(v.model),tc(sub)].filter(Boolean).join(' ').replace(/\s+/g,' ').slice(0,40);
+    const m=matchModel({make:v.make,model:v.model,submodel:sub});
+    box.innerHTML=`<div class="found"><b>${esc(name)}</b>${v.vin?`<br><span class="note">VIN ${esc(v.vin)}</span>`:''}
+      <label for="fBase">Specs based on</label><select id="fBase">${m<0?'<option value="" selected>Choose the closest model…</option>':''}${baseOptions(m)}</select>
+      <div class="a"><button type="button" id="fCancel">Cancel</button><button type="button" id="fAdd">Add to garage</button></div></div>`;
+    $('fCancel').onclick=()=>box.innerHTML='';
+    $('fAdd').onclick=()=>{const b=$('fBase').value;if(b===''){$('fBase').focus();return;}addToGarage({name,plate,base:+b,info:{year,make:v.make,model:v.model,submodel:sub,vin:v.vin||''}});box.innerHTML='';$('plateIn').value='';};
+  }catch(err){box.innerHTML=`<div class="err">${err.message==='nokey'?'Add your CarJam API key first.':'Lookup failed: '+esc(err.message)}</div>`;}};
+
 function planWith(o){const st=currentStyle();return`<b>${st==='custom'?'Custom':STYLES[st].name}</b> · ${o.socChg}% buffer · charge to ${o.socMax}% · ${o.stopPref==='any'?'fastest stops':o.stopPref==='meal'?'meal stops':'toilets nearby'}`;}
 function openPlanSettings(){showTab('settings');if(isSheet()&&detent!=='full')setDetent('full');requestAnimationFrame(()=>{sBody.scrollTop=0;});}
 
@@ -1479,6 +1585,7 @@ if(VIEW){
 
 $('toast').onclick=()=>$('toast').classList.remove('show');
 addEventListener('offline',()=>setStatus('Offline · using your saved plan','err'));
+saveProfile(curCar);
 syncChips();syncVia();
 // ---- Restore last plan (works offline) + service worker ----
 if(!VIEW){const lt=store.get('lastTrip',null);
