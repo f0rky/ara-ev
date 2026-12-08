@@ -766,7 +766,7 @@ function syncChips(){
   const v=$('after').value;$('optAfter').textContent=v==='charge'?`Charging, ${parseFloat($('afterKw').value)} kW`:v==='next'?`Driving on ${$('afterKm').value} km`:'Driving back';
   $('carBtns').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.car===carSel.value));}
 function closeOpts(){document.querySelectorAll('.optp').forEach(p=>p.hidden=true);document.querySelectorAll('[data-opt]').forEach(b=>b.setAttribute('aria-expanded','false'));}
-document.querySelectorAll('[data-opt]').forEach(b=>b.onclick=()=>{const p=$('op-'+b.dataset.opt),open=p.hidden;closeOpts();if(open){p.hidden=false;b.setAttribute('aria-expanded','true');if(isSheet()&&detent==='peek')setDetent('mid');}});
+document.querySelectorAll('[data-opt]').forEach(b=>b.onclick=()=>{const p=$('op-'+b.dataset.opt),open=p.hidden;if(!$('op-dep').hidden)commitDep();closeOpts();if(open){p.hidden=false;b.setAttribute('aria-expanded','true');if(isSheet()&&detent==='peek')setDetent('mid');}});
 $('carBtns').innerHTML=CARS.map((c,i)=>c.mine?`<button type="button" data-car="${i}">${esc(c.name)}</button>`:'').join('');
 $('carBtns').querySelectorAll('button').forEach(b=>b.onclick=()=>{carSel.value=b.dataset.car;carSel.onchange();});
 $('socQuick').innerHTML=[30,50,70,80,90,100].map(v=>`<button type="button" data-v="${v}">${v}%</button>`).join('');
@@ -777,7 +777,11 @@ const at=(days,h)=>{const d=new Date();d.setDate(d.getDate()+days);d.setHours(h,
 const DEPQ=[['Now',()=>null],['In 1 hour',()=>new Date(Date.now()+36e5)],['Tomorrow 7 am',()=>at(1,7)],['Tomorrow 9 am',()=>at(1,9)],['Tomorrow noon',()=>at(1,12)]];
 $('depQuick').innerHTML=DEPQ.map((q,i)=>`<button type="button" data-i="${i}">${q[0]}</button>`).join('');
 $('depQuick').querySelectorAll('button').forEach(b=>b.onclick=()=>{const d=DEPQ[+b.dataset.i][1]();$('dep').value=d?toLocalInput(d):'';syncChips();autoPlan();});
-$('dep').addEventListener('change',()=>{syncChips();autoPlan();});
+// Leave time: the picker reports every wheel/field change, so only re-plan once you're done with it
+let depDirty=false,depT=null;
+function commitDep(){clearTimeout(depT);if(depDirty){depDirty=false;autoPlan();}}
+['input','change'].forEach(ev=>$('dep').addEventListener(ev,()=>{depDirty=true;syncChips();clearTimeout(depT);if(document.activeElement!==$('dep'))depT=setTimeout(commitDep,1200);}));
+$('dep').addEventListener('blur',()=>setTimeout(commitDep,50));
 ['after','afterKw','afterKm'].forEach(id=>$(id).addEventListener('change',()=>{syncChips();autoPlan();}));
 ['socEnd','socChg','socMax','stopPref','sc','cap','wh','dckw','conn','load','temp','spd','corr'].forEach(id=>$(id).addEventListener('change',()=>{if(TRIP)autoPlan();}));
 
