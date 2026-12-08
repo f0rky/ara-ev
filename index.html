@@ -106,6 +106,31 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:36px;di
 .hist{list-style:none;margin:0;padding:0}.hist li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.hist span{color:var(--mut);white-space:nowrap}
 .learn{background:var(--blue2);border-radius:10px;padding:10px;font-size:14px;margin-bottom:8px}
 .cost{font-weight:700}
+.presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.presets button{min-height:62px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;background:var(--bg);color:var(--ink);font-weight:600;font-size:16px;border-radius:12px}
+.presets small{font-weight:400;font-size:12px;color:var(--mut)}
+.presets button[aria-pressed=true]{background:var(--blue);color:#fff}.presets button[aria-pressed=true] small{color:#d6e3fb}
+.pdesc{font-size:14px;margin:10px 0 4px;line-height:1.35}
+.batwrap{position:relative;height:118px;margin:6px 6px 0}
+.bat{position:absolute;left:0;right:0;top:44px;height:30px;border-radius:8px;border:2px solid var(--line);background:var(--bg);overflow:hidden}
+.bat::after{content:"";position:absolute}
+.batwrap::after{content:"";position:absolute;right:-7px;top:53px;width:5px;height:12px;border-radius:0 3px 3px 0;background:var(--line)}
+.z{position:absolute;top:0;bottom:0}
+.z.res{left:0;background:repeating-linear-gradient(135deg,#f2a900 0 6px,#f2a90066 6px 12px)}
+.z.use{background:linear-gradient(90deg,#2f6fd0,#4b8ff0)}
+.z.top{right:0;background:light-dark(#d9dde4,#2c2c2e)}
+.hdl{position:absolute;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;touch-action:none;cursor:grab;z-index:2;padding:0 6px;outline:0}
+.hdl.up{top:0}.hdl.dn{top:44px}
+.hdl i{display:block;width:3px;height:16px;background:var(--c);border-radius:2px}
+.hdl.dn i{height:40px}
+.hdl .pill{font-size:13px;font-weight:600;white-space:nowrap;padding:5px 10px;border-radius:12px;background:var(--c);color:#fff;line-height:1.3;box-shadow:0 1px 4px #0003}
+.hdl:focus-visible .pill{outline:3px solid var(--yel)}
+.h-max{--c:#2f6fd0}.h-chg{--c:#c98a00}.h-end{--c:#1a8f4c}
+.hdl.up i{margin-top:0;height:20px}
+.bscale{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;font-size:11px;color:var(--mut)}
+.pw{display:flex;width:100%;align-items:center;gap:8px;margin-top:10px;background:var(--bg);color:var(--ink);font-weight:400;font-size:14px;text-align:left;border-radius:12px;padding:8px 12px;min-height:44px}
+.pw b{font-weight:600}.pw .chev{margin-left:auto;color:var(--mut)}
+.delta{display:inline-block;margin-top:8px;font-size:13px;font-weight:600;padding:4px 10px;border-radius:10px;background:var(--blue2);color:var(--tint)}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .search{padding:2px 6px 2px 14px}
 .srow{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
@@ -191,12 +216,29 @@ details.am{margin-top:4px}details.am summary{min-height:30px;font-weight:400}det
 
     </section>
     <section data-pane="settings" hidden>
-    <div class="card"><h2>Planning</h2>
+    <div class="card" id="planCard"><h2>How you like to drive</h2>
+      <div class="presets" role="group" aria-label="Driving style">
+        <button type="button" data-style="relaxed"><span>Relaxed</span><small>Big buffers, comfy stops</small></button>
+        <button type="button" data-style="balanced"><span>Balanced</span><small>Sensible defaults</small></button>
+        <button type="button" data-style="fastest"><span>Fastest</span><small>Small buffers, fewer stops</small></button>
+        <button type="button" data-style="custom"><span>Custom</span><small>Set your own limits</small></button>
+      </div>
+      <p class="pdesc" id="styleDesc"></p>
+      <div class="batwrap" id="batwrap" aria-label="Battery limits">
+        <div class="bat" id="bat"><div class="z res" id="zRes"></div><div class="z use" id="zUse"></div><div class="z top" id="zTop"></div></div>
+        <div class="hdl up h-max" id="hMax" role="slider" tabindex="0" aria-label="Charge up to" aria-valuemin="50" aria-valuemax="100"><span class="pill"></span><i></i></div>
+        <div class="hdl up h-chg" id="hChg" role="slider" tabindex="0" aria-label="Lowest at chargers" aria-valuemin="0" aria-valuemax="50"><span class="pill"></span><i></i></div>
+        <div class="hdl dn h-end" id="hEnd" role="slider" tabindex="0" aria-label="Lowest when you arrive" aria-valuemin="0" aria-valuemax="80"><i></i><span class="pill"></span></div>
+        <div class="bscale"><span>0%</span><span>50%</span><span>100%</span></div>
+      </div>
+      <p class="note" style="margin:2px 0 0">Drag the markers. Blue is the battery you'll use; the striped part is your safety margin at chargers.</p>
+      <details style="margin-top:6px"><summary>Exact numbers</summary>
       <div class="row">
         <div><label for="socEnd">Arrive with % (min)</label><input id="socEnd" type="number" min="0" max="80" value="15"></div>
         <div><label for="socChg">Arrive at chargers % (min)</label><input id="socChg" type="number" min="0" max="50" value="10"></div>
         <div><label for="socMax">Charge up to % (max)</label><input id="socMax" type="number" min="50" max="100" value="80"></div>
       </div>
+</details>
       <label for="stopPref">Charge stops</label><select id="stopPref"><option value="toilets">Toilets or café nearby</option><option value="meal">Food at meal times</option><option value="any">Fastest only</option></select>
       <label for="sc">Tesla Superchargers</label><select id="sc"><option value="prefer">Prefer Superchargers</option><option value="allow">Use when best</option><option value="avoid">Don't use</option></select>
     </div>
@@ -783,7 +825,44 @@ function commitDep(){clearTimeout(depT);if(depDirty){depDirty=false;autoPlan();}
 ['input','change'].forEach(ev=>$('dep').addEventListener(ev,()=>{depDirty=true;syncChips();clearTimeout(depT);if(document.activeElement!==$('dep'))depT=setTimeout(commitDep,1200);}));
 $('dep').addEventListener('blur',()=>setTimeout(commitDep,50));
 ['after','afterKw','afterKm'].forEach(id=>$(id).addEventListener('change',()=>{syncChips();autoPlan();}));
-['socEnd','socChg','socMax','stopPref','sc','cap','wh','dckw','conn','load','temp','spd','corr'].forEach(id=>$(id).addEventListener('change',()=>{if(TRIP)autoPlan();}));
+['socEnd','socChg','socMax','stopPref','sc','cap','wh','dckw','conn','load','temp','spd','corr'].forEach(id=>$(id).addEventListener('change',()=>{syncStyle();if(TRIP)autoPlan();}));
+
+// ---- Driving style presets + battery bar ----
+const STYLES={relaxed:{socChg:20,socEnd:25,socMax:80,stopPref:'toilets',name:'Relaxed'},balanced:{socChg:10,socEnd:15,socMax:80,stopPref:'toilets',name:'Balanced'},fastest:{socChg:8,socEnd:10,socMax:90,stopPref:'any',name:'Fastest'}};
+const SP_TXT={toilets:'stops near toilets or a café',meal:'food stops at meal times',any:'fastest chargers only'};
+const lim=()=>({chg:+$('socChg').value||0,end:+$('socEnd').value||0,max:+$('socMax').value||80,sp:$('stopPref').value});
+function currentStyle(){const l=lim();for(const[k,v]of Object.entries(STYLES))if(v.socChg===l.chg&&v.socEnd===l.end&&v.socMax===l.max&&v.stopPref===l.sp)return k;return'custom';}
+function styleText(){const l=lim();return`Charge to ${l.max}%, never below ${l.chg}% when you reach a charger, arrive with at least ${l.end}%, ${SP_TXT[l.sp]||''}.`;}
+let customOpen=false;
+function syncStyle(){const st=currentStyle();
+  document.querySelectorAll('[data-style]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.style===(customOpen&&st!=='custom'?'custom':st)));
+  $('styleDesc').textContent=styleText();drawBar();}
+document.querySelectorAll('[data-style]').forEach(b=>b.onclick=()=>{const k=b.dataset.style;
+  if(k==='custom'){customOpen=true;syncStyle();$('batwrap').scrollIntoView({block:'nearest',behavior:'smooth'});return;}
+  customOpen=false;const v=STYLES[k];$('socChg').value=v.socChg;$('socEnd').value=v.socEnd;$('socMax').value=v.socMax;$('stopPref').value=v.stopPref;readOpts();syncStyle();if(TRIP)autoPlan();});
+function drawBar(){const l=lim();
+  $('zRes').style.width=l.chg+'%';$('zUse').style.left=l.chg+'%';$('zUse').style.width=Math.max(0,l.max-l.chg)+'%';$('zTop').style.width=(100-l.max)+'%';
+  const set=(id,v,txt)=>{const h=$(id);h.style.left=v+'%';h.querySelector('.pill').textContent=txt;h.setAttribute('aria-valuenow',v);h.setAttribute('aria-valuetext',txt);};
+  set('hMax',l.max,`Charge to ${l.max}%`);set('hChg',l.chg,`Chargers ≥${l.chg}%`);set('hEnd',l.end,`Arrive ≥${l.end}%`);
+  // keep pills inside the card at the ends
+  ['hMax','hChg','hEnd'].forEach(id=>{const h=$(id),v=parseFloat(h.style.left);h.style.transform=v<12?'translateX(-12%)':v>88?'translateX(-88%)':'translateX(-50%)';});}
+const BAR={hMax:{id:'socMax',min:50,max:100},hChg:{id:'socChg',min:0,max:50},hEnd:{id:'socEnd',min:0,max:80}};
+function setLim(hid,v){const b=BAR[hid],l=lim();v=Math.round(Math.max(b.min,Math.min(b.max,v)));
+  if(hid==='hMax')v=Math.max(v,l.chg+10);if(hid==='hChg')v=Math.min(v,l.max-10);
+  $(b.id).value=v;customOpen=true;syncStyle();}
+function commitLim(){readOpts();$('styleDesc').textContent=styleText();if(TRIP)autoPlan();}
+Object.keys(BAR).forEach(hid=>{const h=$(hid);let drag=false;
+  const pct=x=>{const r=$('bat').getBoundingClientRect();return(x-r.left)/r.width*100;};
+  h.addEventListener('pointerdown',e=>{drag=true;h.setPointerCapture(e.pointerId);e.preventDefault();});
+  h.addEventListener('pointermove',e=>{if(drag)setLim(hid,pct(e.clientX));});
+  const end=()=>{if(drag){drag=false;commitLim();}};h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end);
+  h.addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];if(!d)return;e.preventDefault();setLim(hid,+$(BAR[hid].id).value+d*(e.shiftKey?5:1));clearTimeout(h._t);h._t=setTimeout(commitLim,600);});});
+// tap the bar itself to move the nearest marker
+$('bat').addEventListener('click',e=>{const r=$('bat').getBoundingClientRect(),v=(e.clientX-r.left)/r.width*100,l=lim();
+  const near=[['hMax',l.max],['hChg',l.chg],['hEnd',l.end]].sort((a,b)=>Math.abs(a[1]-v)-Math.abs(b[1]-v))[0][0];setLim(near,v);commitLim();});
+syncStyle();
+function planWith(o){const st=currentStyle();return`<b>${st==='custom'?'Custom':STYLES[st].name}</b> · ${o.socChg}% buffer · charge to ${o.socMax}% · ${o.stopPref==='any'?'fastest stops':o.stopPref==='meal'?'meal stops':'toilets nearby'}`;}
+function openPlanSettings(){showTab('settings');if(isSheet()&&detent!=='full')setDetent('full');requestAnimationFrame(()=>{sBody.scrollTop=0;});}
 
 // ---- Recent destinations ----
 function addRecent(p){if(!p||/^Current location/.test(p.label))return;const r=store.get('recents',[]).filter(x=>x.label!==p.label);r.unshift({lat:p.lat,lon:p.lon,label:p.label});store.set('recents',r.slice(0,8));drawRecents();}
@@ -1082,7 +1161,9 @@ async function run(){
   planning=true;$('go').hidden=true;closeOpts();
   try{
     if(!places.from){say('Finding your location…');setPlace('from',await getHere());}
-    TRIP=await computeTrip({from:places.from,via:places.via,to:places.to},say);
+    const key=()=>JSON.stringify([places.from,places.via,places.to].map(p=>p?[+p.lat.toFixed(4),+p.lon.toFixed(4)]:0));
+    const prev=TRIP&&TRIP.P&&TRIP.P.ok&&TRIP.key===key()&&TRIP.x.cost!=null?{h:TRIP.P.totalH,n:TRIP.P.stops.length,c:TRIP.x.cost}:null;
+    TRIP=await computeTrip({from:places.from,via:places.via,to:places.to},say);TRIP.key=key();TRIP.x.delta=prev;
     $('msg').innerHTML='';addRecent(places.to);
     drawRoute(TRIP.S,TRIP.P);
     render(TRIP.S,TRIP.prof,TRIP.P,TRIP.car,TRIP.o,TRIP.x);
@@ -1132,6 +1213,8 @@ function render(S,prof,P,car,o,x){
       <div class="kpi"><b>${money(costSum)}</b><span>charging cost · ${fmtH(chargeMin/60)}</span></div>
       <div class="kpi"><b>${Math.round(used*1000/Math.max(1,x.tot-prof.ferryKm))} Wh/km</b><span>${used.toFixed(1)} kWh used</span></div>
     </div>
+    ${x.delta?deltaHtml(x.delta,{h:P.totalH,n:P.stops.length,c:costSum}):''}
+    <button type="button" class="pw" id="pwBtn"><span>Planned with: ${planWith(o)}</span><span class="chev">›</span></button>
     <p class="note" style="margin:8px 0 0">Plus about ${money(Math.max(0,used-chgKwh)/.9*TARIFF.home)} of home power for the battery you start with (at ${money(TARIFF.home,2)}/kWh).</p>
     <button class="go" id="drive-go" type="button">Start driving</button>
     <div class="fig"><svg id="chart" aria-label="Battery and elevation along the route"></svg></div>
@@ -1139,7 +1222,7 @@ function render(S,prof,P,car,o,x){
     <ul class="leg">${rows}</ul>
     <p class="note">Estimates only. Check charger status before you rely on it; EVRoam shows operator-reported status.${'serviceWorker' in navigator?' Saved for offline use.':''}</p></div>`;
   drawChart(S,prof,P,car,o);
-  $('drive-go').onclick=startDrive;$('saveCard').hidden=false;
+  $('drive-go').onclick=startDrive;$('saveCard').hidden=false;x.cost=costSum;$('pwBtn').onclick=openPlanSettings;
   if(D)return;
   if(isSheet()){setDetent('mid');requestAnimationFrame(()=>{sBody.scrollTo({top:out.offsetTop-sBody.offsetTop-4,behavior:'smooth'});fitView(L.latLngBounds(S.map(p=>[p.lat,p.lon])));});}
   else out.scrollIntoView({behavior:'smooth',block:'start'});}
@@ -1153,6 +1236,11 @@ function goalHtml(o,P,car,arr){const g=o.goal;if(!g)return'';
     if(g.over)return'<div class="goal"><b>The trip back needs more than a full battery and there\'s no fast charger on the way. Plan a charge at your destination.</b></div>';
     return`<div class="goal">Arriving with ${Math.round(P.endSoc)}% gets you all the way back (${Math.round(g.km)} km) without charging.</div>`;}
   return'';}
+function deltaHtml(a,b){const p=[],dm=Math.round((b.h-a.h)*60),dn=b.n-a.n,dc=b.c-a.c;
+  if(Math.abs(dm)>=1)p.push(`${dm>0?'+':'−'}${fmtH(Math.abs(dm)/60)}`);
+  if(dn)p.push(`${Math.abs(dn)} ${dn>0?'more':'fewer'} stop${Math.abs(dn)>1?'s':''}`);
+  if(Math.abs(dc)>=.5)p.push(`${money(Math.abs(dc))} ${dc>0?'more':'less'}`);
+  return`<span class="delta">${p.length?'vs last plan: '+p.join(' · '):'Same as last plan'}</span>`;}
 function wxTags(prof,x){const w=prof.wx;
   if(!w.has)return`<span class="tag">${x.tempAuto?'Forecast':'Set'} ${Math.round(x.temp)}°C</span>${x.wxOk===false?'<span class="tag w">Wind &amp; rain forecast unavailable</span>':''}`;
   const t=Math.round(w.tmin)===Math.round(w.tmax)?Math.round(w.tmin)+'°C':`${Math.round(w.tmin)}–${Math.round(w.tmax)}°C`;
