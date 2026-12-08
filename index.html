@@ -296,7 +296,7 @@ details.am{margin-top:4px}details.am summary{min-height:30px;font-weight:400}det
       <p class="note" id="chgStatus" style="margin-bottom:0">Loading chargers…</p>
       <p class="note" style="margin-bottom:0">Charger data: NZTA EVRoam (live operator feed) and supercharge.info (Tesla). Routing: OSRM / OpenStreetMap. Elevation and weather: Open-Meteo. <button class="sm" id="refresh">Refresh chargers</button></p>
     </div>
-    <div class="card"><h2>Install</h2><p class="note" style="margin:0">On iPhone: open in Safari, tap Share, then <b>Add to Home Screen</b>. Ara then opens full screen like an app and keeps your last plan for areas with no coverage.</p></div>
+    <div class="card"><h2>Install</h2><p class="note" style="margin:0 0 6px">Version <b id="appVer"></b></p><p class="note" style="margin:0">On iPhone: open in Safari, tap Share, then <b>Add to Home Screen</b>. Ara then opens full screen like an app and keeps your last plan for areas with no coverage.</p></div>
     </section>
     </div>
   </div>
@@ -1593,7 +1593,15 @@ if(!VIEW){const lt=store.get('lastTrip',null);
     places=lt.places;['from','via','to'].forEach(f=>{if(places[f])places[f].label=fixLabel(places[f].label);$(f).value=places[f]?places[f].label:'';});syncVia();
     TRIP=lt.trip;try{drawRoute(TRIP.S,TRIP.P);render(TRIP.S,TRIP.prof,TRIP.P,TRIP.car,TRIP.o,TRIP.x);
       $('msg').innerHTML=`<p class="note" style="margin:8px 0 0">Showing your last plan from ${new Date(lt.saved).toLocaleString('en-NZ',{weekday:'short',hour:'numeric',minute:'2-digit'})}. Plan again for fresh charger and weather data.</p>`;}catch(e){TRIP=null;}}}
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+const APP_VERSION='8 Dec 2026, 9:30 pm';$('appVer').textContent=APP_VERSION;
+// updates: check for a new version on open and whenever the app comes back to the foreground
+if('serviceWorker' in navigator&&location.protocol==='https:'){
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
+    const check=()=>reg.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check();});setInterval(check,15*60e3);}).catch(()=>{});
+  let reloading=false;const hadCtl=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadCtl||reloading)return;
+    if(D){setStatus('Update ready, it will load when you end the drive','ok');return;}
+    reloading=true;location.reload();});}
 window.addEventListener('online',()=>{if(D)$('dvGps').textContent='Back online';});
 }
 </script>

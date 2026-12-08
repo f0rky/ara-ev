@@ -1,5 +1,5 @@
 // Ara EV service worker: app shell offline, map tiles you've viewed cached, live data always from the network.
-const SHELL='araev-shell-v9',TILES='araev-tiles',FONTS='araev-fonts',MAX_TILES=3000;
+const SHELL='araev-shell-v10',TILES='araev-tiles',FONTS='araev-fonts',MAX_TILES=3000;
 const CORE=['./','./index.html','./manifest.webmanifest','./icon-192.png','./apple-touch-icon.png',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'];
@@ -11,7 +11,7 @@ async function cacheFirst(req,name,limit){
   const res=await fetch(req);if(res.ok||res.type==='opaque'){c.put(req,res.clone());if(limit&&Math.random()<.05)trim(name,limit);}return res;}
 async function networkFirst(req){
   const c=await caches.open(SHELL);
-  try{const res=await Promise.race([fetch(req),new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),5000))]);
+  try{const res=await Promise.race([fetch(req,{cache:'no-cache'}),new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),5000))]);
     if(res.ok)c.put(req.mode==='navigate'?'./index.html':req,res.clone());return res;}
   catch(e){const hit=await c.match(req.mode==='navigate'?'./index.html':req,{ignoreSearch:true});if(hit)return hit;throw e;}}
 self.addEventListener('fetch',e=>{
