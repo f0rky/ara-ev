@@ -1273,8 +1273,8 @@ async function computeTrip({from,via,to,soc0,adj,exclude},say=()=>{}){
   await Promise.all([addElevation(S).catch(e=>{elevOk=false;lim(e);}),addWeather(S,o.depart).catch(e=>{wxOk=false;lim(e);})]);
   let temp=o.tempOverride,tempAuto=false;
   if(temp==null){if(wxOk){const ts=S.filter(p=>p.wx).map(p=>p.wx.t);temp=ts.reduce((a,b)=>a+b,0)/Math.max(1,ts.length);tempAuto=true;}
-    else{try{temp=await getTemp(S[Math.floor(S.length/2)]);tempAuto=true;}catch(e){}}}
-  if(!isFinite(temp))temp=15;
+    else{try{temp=await getTemp(S[Math.floor(S.length/2)]);tempAuto=isFinite(temp);}catch(e){}}}
+  if(!isFinite(temp)){temp=15;tempAuto='assumed';}
   o.temp=temp;
   const sites=exclude&&exclude.size?allSites().filter(x=>!exclude.has(x.id)):allSites();
   const cands=candidates(S,sites,car,o.corr,o);
@@ -1386,7 +1386,7 @@ function deltaHtml(a,b){const p=[],dm=Math.round((b.h-a.h)*60),dn=b.n-a.n,dc=b.c
   if(Math.abs(dc)>=.5)p.push(`${money(Math.abs(dc))} ${dc>0?'more':'less'}`);
   return`<span class="delta">${p.length?'vs last plan: '+p.join(' · '):'Same as last plan'}</span>`;}
 function wxTags(prof,x){const w=prof.wx;
-  if(!w.has)return`<span class="tag">${x.tempAuto?'Forecast':'Set'} ${Math.round(x.temp)}°C</span>${x.wxOk===false?'<span class="tag w">Wind &amp; rain forecast unavailable</span>':''}`;
+  if(!w.has)return`<span class="tag">${x.tempAuto==='assumed'?'Assumed':x.tempAuto?'Forecast':'Set'} ${Math.round(x.temp)}°C</span>${x.wxOk===false?'<span class="tag w">Wind &amp; rain forecast unavailable</span>':''}`;
   const t=Math.round(w.tmin)===Math.round(w.tmax)?Math.round(w.tmin)+'°C':`${Math.round(w.tmin)}–${Math.round(w.tmax)}°C`;
   const wind=w.headAvg>3?`<span class="tag w">Headwind ~${Math.round(w.headAvg/.6)} km/h</span>`:w.headAvg<-3?`<span class="tag">Tailwind ~${Math.round(-w.headAvg/.6)} km/h</span>`:'<span class="tag">Light wind</span>';
   const rain=w.rainKm>5?`<span class="tag w">Rain ~${Math.round(w.rainKm)} km</span>`:'';
