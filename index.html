@@ -110,7 +110,10 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:36px;di
 .presets button{min-height:62px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;background:var(--bg);color:var(--ink);font-weight:600;font-size:16px;border-radius:12px}
 .presets small{font-weight:400;font-size:12px;color:var(--mut)}
 .presets button[aria-pressed=true]{background:var(--blue);color:#fff}.presets button[aria-pressed=true] small{color:#d6e3fb}
-.pdesc{font-size:14px;margin:10px 0 4px;line-height:1.35}
+.pdesc{font-size:14px;margin:10px 0 4px;line-height:1.35;min-height:3.9em}
+.setsum{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--blue2);min-height:52px}
+.ss-main{display:flex;align-items:baseline;gap:8px}.ss-main b{font-size:20px}.ss-main span{font-size:14px;color:var(--mut)}
+.delta.ss-d{margin:0;background:var(--card)}.ss-hint{font-size:13px;color:var(--mut)}
 .batwrap{position:relative;height:118px;margin:6px 6px 0}
 .bat{position:absolute;left:0;right:0;top:44px;height:30px;border-radius:8px;border:2px solid var(--line);background:var(--bg);overflow:hidden}
 .bat::after{content:"";position:absolute}
@@ -223,6 +226,7 @@ details.am{margin-top:4px}details.am summary{min-height:30px;font-weight:400}det
         <button type="button" data-style="fastest"><span>Fastest</span><small>Small buffers, fewer stops</small></button>
         <button type="button" data-style="custom"><span>Custom</span><small>Set your own limits</small></button>
       </div>
+      <div class="setsum" id="setSum" aria-live="polite"><span class="ss-hint">Plan a trip to see how these settings change it.</span></div>
       <p class="pdesc" id="styleDesc"></p>
       <div class="batwrap" id="batwrap" aria-label="Battery limits">
         <div class="bat" id="bat"><div class="z res" id="zRes"></div><div class="z use" id="zUse"></div><div class="z top" id="zTop"></div></div>
@@ -690,7 +694,9 @@ const NZB=L.latLngBounds([[-47.2,166.6],[-34.4,178.6]]);
 requestAnimationFrame(()=>{setDetent('mid');if(isSheet())setTimeout(()=>{if(!(typeof TRIP!=='undefined'&&TRIP))fitView(NZB);},400);});
 // tabs
 function showTab(t){document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
-  document.querySelectorAll('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==t);sBody.scrollTop=0;if(isSheet()&&detent==='peek')setDetent('mid');}
+  document.querySelectorAll('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==t);sBody.scrollTop=0;curTab=t;
+  if(isSheet()){if(t==='settings')setDetent('full');else if(detent==='peek')setDetent('mid');}}
+let curTab='plan';
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 // floating map buttons
 let meMk=null;
@@ -1159,6 +1165,7 @@ async function run(){
   const say=t=>$('msg').innerHTML=`<p class="status"><span class="spin dk"></span>${esc(t)}</p>`;
   if(!SITES.length){say('Loading chargers…');wantPlan=true;return;}
   planning=true;$('go').hidden=true;closeOpts();
+  if(TRIP&&$('setSum')){const m=$('setSum').querySelector('.ss-main');if(m)m.style.opacity=.45;else $('setSum').innerHTML='<span class="ss-hint"><span class="spin dk"></span> Planning…</span>';}
   try{
     if(!places.from){say('Finding your location…');setPlace('from',await getHere());}
     const key=()=>JSON.stringify([places.from,places.via,places.to].map(p=>p?[+p.lat.toFixed(4),+p.lon.toFixed(4)]:0));
@@ -1169,7 +1176,7 @@ async function run(){
     render(TRIP.S,TRIP.prof,TRIP.P,TRIP.car,TRIP.o,TRIP.x);
     if(!TRIP.x.amenOk&&TRIP.P.ok&&TRIP.P.stops.length){const t=TRIP;
       setTimeout(async()=>{try{await addAmenities(t.P.stops.map(s=>({site:s.node.site})));if(TRIP===t&&!D){t.x.amenOk=true;saveTrip(t);render(t.S,t.prof,t.P,t.car,t.o,t.x);}}catch(e){}},4000);}
-  }catch(e){$('msg').innerHTML=`<div class="err">${esc(e.message||e)}</div>`;$('go').hidden=false;$('go').textContent='Try again';}
+  }catch(e){$('msg').innerHTML=`<div class="err">${esc(e.message||e)}</div>`;$('go').hidden=false;$('go').textContent='Try again';const m=$('setSum')&&$('setSum').querySelector('.ss-main');if(m)m.style.opacity='';}
   finally{planning=false;if(planAgain){planAgain=false;run();}}}
 let apT=null,wantPlan=false;
 function autoPlan(){clearTimeout(apT);apT=setTimeout(()=>{if(places.to)run();},300);}
@@ -1223,9 +1230,13 @@ function render(S,prof,P,car,o,x){
     <p class="note">Estimates only. Check charger status before you rely on it; EVRoam shows operator-reported status.${'serviceWorker' in navigator?' Saved for offline use.':''}</p></div>`;
   drawChart(S,prof,P,car,o);
   $('drive-go').onclick=startDrive;$('saveCard').hidden=false;x.cost=costSum;$('pwBtn').onclick=openPlanSettings;
+  updSetSum(x,{h:P.totalH,n:P.stops.length,c:costSum});
   if(D)return;
+  if(curTab!=='plan'){fitView(L.latLngBounds(S.map(p=>[p.lat,p.lon])));return;}
   if(isSheet()){setDetent('mid');requestAnimationFrame(()=>{sBody.scrollTo({top:out.offsetTop-sBody.offsetTop-4,behavior:'smooth'});fitView(L.latLngBounds(S.map(p=>[p.lat,p.lon])));});}
   else out.scrollIntoView({behavior:'smooth',block:'start'});}
+function updSetSum(x,now){const el=$('setSum');if(!el)return;
+  el.innerHTML=`<div class="ss-main"><b>${fmtH(now.h)}</b><span>${now.n} stop${now.n===1?'':'s'} · ${money(now.c)}</span></div>${x.delta?deltaHtml(x.delta,now).replace('class="delta"','class="delta ss-d"'):'<span class="ss-hint">Tap a style or drag a marker to compare</span>'}`;}
 
 function goalHtml(o,P,car,arr){const g=o.goal;if(!g)return'';
   if(g.short)return`<div class="goal"><b>You'd need ${g.need}% on arrival, but ${Math.round(P.endSoc)}% is the most this route allows.</b> Plan a charge at your destination or nearby.</div>`;
