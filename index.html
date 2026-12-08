@@ -136,6 +136,64 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:36px;di
   </div>
 </div>
 
+<div id="drive" hidden>
+<style>
+#drive{position:fixed;inset:0;z-index:3000;background:#0a0f18;color:#f2f6fc;display:grid;grid-template-rows:auto minmax(0,1fr);font-family:Overpass,system-ui,sans-serif}
+#drive[hidden]{display:none}
+.dv-info{padding:14px 16px;overflow:auto;max-height:62vh}
+#dvMapSlot{position:relative;min-height:0}#dvMapSlot #map{position:absolute;inset:0;height:100%;min-height:0}
+@media (min-width:760px) and (min-aspect-ratio:1/1){#drive{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(340px,42%) minmax(0,1fr)}.dv-info{max-height:none}}
+.dv-top{display:flex;align-items:center;gap:10px}.dv-top button{margin-left:auto}
+#drive button{background:#1b2638;color:#f2f6fc;border:1px solid #2c3b55;min-height:52px;font-size:17px;border-radius:10px;padding:8px 14px;font-weight:600}
+.dv-gps{font-size:14px;color:#8fe3a8}.dv-gps.bad{color:#ffc72c}
+.dv-lbl{font-size:15px;color:#9fb2cc;margin-top:12px}
+.dv-next{font-size:clamp(26px,4.2vw,40px);font-weight:800;line-height:1.08;text-wrap:balance}
+.dv-sub{font-size:15px;color:#9fb2cc;margin-top:4px}
+.dv-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.dv-grid div,.dv-now div{background:#131c2b;border-radius:12px;padding:10px 12px}
+.dv-grid b,.dv-now b{display:block;font-size:clamp(26px,4vw,38px);font-weight:800;line-height:1.05;white-space:nowrap}
+.dv-grid span,.dv-now span{font-size:13px;color:#9fb2cc}
+.dv-now{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+b.good{color:#6be39a}b.warn{color:#ffc72c}b.bad{color:#ff6b6b}
+.dv-btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+#dvFollow[aria-pressed=true]{background:#0b4ea2;border-color:#0b4ea2}
+.dv-alert{background:#3a2a05;border:1px solid #ffc72c;border-radius:10px;padding:10px 12px;margin-top:10px;font-size:15px}
+.dv-list{list-style:none;padding:0;margin:12px 0 0}.dv-list li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #223047;font-size:15px}.dv-list span{color:#9fb2cc;white-space:nowrap}
+.dv-foot{font-size:12px;color:#7c8ea8;margin-top:8px}
+.dv-pad{position:fixed;inset:0;background:#000b;display:grid;place-items:center;z-index:3100}.dv-pad[hidden]{display:none}
+.dv-pad form{background:#131c2b;border-radius:16px;padding:18px;width:min(360px,92vw)}
+.dv-pad input{font-size:44px;text-align:center;font-weight:800;background:#0a0f18;color:#fff;border:1px solid #2c3b55;min-height:72px}
+.dv-pad .q{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.dv-pad .a{display:grid;grid-template-columns:1fr 1fr;gap:8px}.dv-pad .a button[type=submit]{background:#0b4ea2!important;border-color:#0b4ea2!important}
+</style>
+  <div class="dv-info">
+    <div class="dv-top"><span id="dvGps" class="dv-gps">Waiting for GPS…</span><button id="dvExit" type="button">Exit</button></div>
+    <div id="dvAlert" class="dv-alert" hidden></div>
+    <div class="dv-lbl" id="dvNextLbl">Next charge</div>
+    <div class="dv-next" id="dvNext">–</div>
+    <div class="dv-sub" id="dvNextSub"></div>
+    <div class="dv-grid">
+      <div><b id="dvDist">–</b><span>to go</span></div>
+      <div><b id="dvEta">–</b><span>arrive</span></div>
+      <div><b id="dvArr">–</b><span>battery there</span></div>
+    </div>
+    <div class="dv-now">
+      <div><b id="dvSoc">–</b><span>battery now (est.)</span></div>
+      <div><b id="dvDest">–</b><span id="dvDestLbl">arrive destination</span></div>
+    </div>
+    <div class="dv-btns"><button id="dvSet" type="button">Battery %</button><button id="dvReplan" type="button">Re-plan</button><button id="dvFollow" type="button" aria-pressed="true">Following</button></div>
+    <ol class="dv-list" id="dvList"></ol>
+    <div class="dv-foot"><span id="dvFactor"></span> <span id="dvWatch"></span></div>
+  </div>
+  <div id="dvMapSlot"></div>
+  <div id="dvPad" class="dv-pad" hidden><form id="dvPadForm">
+    <label for="dvPadIn" style="color:#9fb2cc;font-size:15px;margin:0 0 8px">Battery shown in the car (%)</label>
+    <input id="dvPadIn" type="number" inputmode="numeric" min="0" max="100">
+    <div class="q"><button type="button" data-d="-5">−5</button><button type="button" data-d="-1">−1</button><button type="button" data-d="1">+1</button><button type="button" data-d="5">+5</button></div>
+    <div class="a"><button type="button" id="dvPadCancel">Cancel</button><button type="submit">Set</button></div>
+  </form></div>
+</div>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 
 <!-- ===== Core: data + energy model + planner (no DOM) ===== -->
@@ -525,29 +583,37 @@ async function getTemp(p){
   return j.current?.temperature_2m;}
 
 $('go').onclick=run;
+let TRIP=null;
+async function computeTrip({from,via,to,soc0,adj,exclude},say=()=>{}){
+  const car=readCar(),o=readOpts();
+  if(soc0!=null){o.soc0=soc0;o.socChg=Math.max(0,Math.min(o.socChg,soc0-3));o.socEnd=Math.max(0,Math.min(o.socEnd,soc0-3));}
+  if(adj)o.adj=adj;
+  say('Routing…');
+  const steps=await getRoute([from,via,to].filter(Boolean));
+  const track=buildTrack(steps);const tot=track[track.length-1].km;
+  const S=resample(track,Math.max(1,tot/400));
+  say('Elevation & weather…');
+  let elevOk=true;try{await addElevation(S);}catch(e){elevOk=false;}
+  let temp=parseFloat($('temp').value),tempAuto=false;
+  if(!isFinite(temp)){try{temp=await getTemp(S[Math.floor(S.length/2)]);tempAuto=true;}catch(e){}if(!isFinite(temp))temp=15;}
+  o.temp=temp;
+  say('Finding charge stops…');
+  await new Promise(r=>setTimeout(r,20));
+  const prof=energyProfile(S,car,o);
+  const sites=exclude&&exclude.size?allSites().filter(x=>!exclude.has(x.id)):allSites();
+  const cands=candidates(S,sites,car,o.corr,o);
+  const P=plan(S,prof,cands,car,o);
+  let viaK=-1;if(via){let b=1e9;S.forEach((q,k)=>{const d=hav(q.lat,q.lon,via.lat,via.lon);if(d<b){b=d;viaK=k;}});}
+  return{S,prof,P,car,o,via,viaK,x:{elevOk,temp,tempAuto,tot,cands}};}
 async function run(){
   const btn=$('go');$('msg').innerHTML='';
   if(!places.from||!places.to){$('msg').innerHTML='<div class="err">Pick a start and destination from the suggestions, or tap the map.</div>';return;}
   if(!SITES.length){$('msg').innerHTML='<div class="err">Charger data hasn\'t loaded yet.</div>';return;}
   btn.disabled=true;const say=t=>btn.innerHTML=`<span class="spin"></span> ${t}`;
   try{
-    const car=readCar(),o=readOpts();
-    say('Routing…');
-    const steps=await getRoute([places.from,places.via,places.to].filter(Boolean));
-    const track=buildTrack(steps);const tot=track[track.length-1].km;
-    const S=resample(track,Math.max(1,tot/400));
-    say('Elevation & weather…');
-    let elevOk=true;try{await addElevation(S);}catch(e){elevOk=false;}
-    let temp=parseFloat($('temp').value),tempAuto=false;
-    if(!isFinite(temp)){try{temp=await getTemp(S[Math.floor(S.length/2)]);tempAuto=true;}catch(e){}if(!isFinite(temp))temp=15;}
-    o.temp=temp;
-    say('Finding charge stops…');
-    await new Promise(r=>setTimeout(r,20));
-    const prof=energyProfile(S,car,o);
-    const cands=candidates(S,allSites(),car,o.corr,o);
-    const P=plan(S,prof,cands,car,o);
-    drawRoute(S,P);
-    render(S,prof,P,car,o,{elevOk,temp,tempAuto,tot,cands});
+    TRIP=await computeTrip({from:places.from,via:places.via,to:places.to},say);
+    drawRoute(TRIP.S,TRIP.P);
+    render(TRIP.S,TRIP.prof,TRIP.P,TRIP.car,TRIP.o,TRIP.x);
   }catch(e){$('msg').innerHTML=`<div class="err">${esc(e.message||e)}</div>`;}
   finally{btn.disabled=false;btn.textContent='Plan route';}}
 
@@ -588,11 +654,14 @@ function render(S,prof,P,car,o,x){
       <div class="kpi"><b>${fmtH(chargeMin/60)}</b><span>charging</span></div>
       <div class="kpi"><b>${Math.round(used*1000/Math.max(1,x.tot-prof.ferryKm))} Wh/km</b><span>${used.toFixed(1)} kWh used</span></div>
     </div>
+    <button class="go" id="drive-go" type="button">Start driving</button>
     <div class="fig"><svg id="chart" aria-label="Battery and elevation along the route"></svg></div>
     <p class="note" style="margin:4px 0 0"><span class="tag">${x.tempAuto?'Forecast':'Set'} ${Math.round(x.temp)}°C</span>${x.elevOk?'<span class="tag">Elevation included</span>':'<span class="tag w">Elevation unavailable, assumed flat</span>'}${ferryNote}</p>
     <ul class="leg">${rows}</ul>
     <p class="note">Estimates only. Check charger status before you rely on it; EVRoam shows operator-reported status.</p></div>`;
   drawChart(S,prof,P,car,o);
+  $('drive-go').onclick=startDrive;
+  if(D)return;
   if(window.innerWidth<900)out.scrollIntoView({behavior:'smooth',block:'start'});}
 
 let chartRO;
@@ -613,6 +682,120 @@ function drawChart(S,prof,P,car,o){
     svg.innerHTML=`${grid}<path d="${ele}" fill="#8a96a8" fill-opacity=".22"/><line x1="${pl}" x2="${W-pr}" y1="${Y(o.socChg)}" y2="${Y(o.socChg)}" stroke="#d62f2f" stroke-dasharray="4 4" stroke-opacity=".7"/><path d="${soc}" fill="none" stroke="#0b4ea2" stroke-width="2.5"/>${marks}`+
       kmT.map(f=>`<text x="${X(tot*f)}" y="${H-4}" font-size="11" text-anchor="${f===0?'start':f===1?'end':'middle'}" fill="currentColor" opacity=".6">${Math.round(tot*f)} km</text>`).join('');};
   if(chartRO)chartRO.disconnect();chartRO=new ResizeObserver(draw);chartRO.observe(svg);draw();}
+
+// ================= Live drive mode =================
+let D=null,posMk=null;
+const SIM=location.hash==='#sim';
+function nearestK(S,lat,lon,hint){
+  let best=1e9,bk=0;const lo=hint!=null?Math.max(0,hint-25):0,hi=hint!=null?Math.min(S.length-1,hint+120):S.length-1;
+  for(let k=lo;k<=hi;k++){const d=hav(lat,lon,S[k].lat,S[k].lon);if(d<best){best=d;bk=k;}}
+  if(hint!=null&&best>2)return nearestK(S,lat,lon,null);
+  return{k:bk,off:best};}
+const mapHome={parent:$('map').parentNode,next:$('map').nextSibling};
+function startDrive(){
+  if(!TRIP||!TRIP.P.ok)return;
+  D={k:0,anchor:{k:0,soc:TRIP.o.soc0},factor:1,follow:true,offCount:0,lastReplan:0,exclude:new Set(),passed:new Set(),pos:null,watch:null,sim:null,timer:null,wake:null,busy:false,alertT:null};
+  $('drive').hidden=false;document.body.style.overflow='hidden';
+  $('dvMapSlot').appendChild($('map'));setTimeout(()=>map.invalidateSize(),50);
+  posMk=L.circleMarker([TRIP.S[0].lat,TRIP.S[0].lon],{radius:9,color:'#fff',weight:3,fillColor:'#2f80ff',fillOpacity:1}).addTo(map);
+  setFollow(true);
+  if(SIM){let i=0;D.sim=setInterval(()=>{const S=TRIP.S;i=Math.min(S.length-1,i+Math.max(1,Math.round(1.5/(S[1].km-S[0].km||1))));onFix(S[i].lat,S[i].lon,5);},1000);}
+  else if(navigator.geolocation){D.watch=navigator.geolocation.watchPosition(p=>onFix(p.coords.latitude,p.coords.longitude,p.coords.accuracy),
+    e=>{$('dvGps').textContent=e.code===1?'Location blocked':'No GPS fix';$('dvGps').className='dv-gps bad';},{enableHighAccuracy:true,maximumAge:5000,timeout:30000});}
+  else $('dvGps').textContent='No GPS in this browser';
+  D.timer=setInterval(checkChargers,180000);setTimeout(checkChargers,8000);
+  wake();update();}
+async function wake(){try{if(D&&navigator.wakeLock&&document.visibilityState==='visible')D.wake=await navigator.wakeLock.request('screen');}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(D)wake();});
+function stopDrive(){
+  if(!D)return;if(D.watch!=null)navigator.geolocation.clearWatch(D.watch);clearInterval(D.sim);clearInterval(D.timer);
+  try{D.wake&&D.wake.release();}catch(e){}
+  D=null;if(posMk){map.removeLayer(posMk);posMk=null;}
+  mapHome.parent.insertBefore($('map'),mapHome.next);$('drive').hidden=true;document.body.style.overflow='';
+  setTimeout(()=>{map.invalidateSize();if(TRIP)map.fitBounds(L.latLngBounds(TRIP.S.map(p=>[p.lat,p.lon])),{padding:[30,30]});},50);}
+function setFollow(v){if(!D)return;D.follow=v;$('dvFollow').setAttribute('aria-pressed',v);$('dvFollow').textContent=v?'Following':'Follow me';
+  if(v&&D.pos)map.setView([D.pos.lat,D.pos.lon],Math.max(map.getZoom(),12));}
+map.on('dragstart',()=>{if(D)setFollow(false);});
+
+const rawDrop=(a,b)=>(TRIP.prof.E[b]-TRIP.prof.E[a])/TRIP.car.kwh*100;
+function socNow(){const a=D.anchor;return a.soc-Math.max(0,rawDrop(a.k,Math.max(a.k,D.k)))*D.factor;}
+function upcoming(){return TRIP.P.stops.filter(s=>!D.passed.has(s.node.k)&&s.node.k>D.k-2);}
+
+function onFix(lat,lon,acc){
+  if(!D||!TRIP)return;D.pos={lat,lon,acc};
+  const n=nearestK(TRIP.S,lat,lon,D.k);
+  if(n.off<1.5){D.k=n.k;D.offCount=0;}else D.offCount++;
+  // passed a planned stop without entering battery: assume the planned charge happened
+  for(const s of TRIP.P.stops)if(!D.passed.has(s.node.k)&&D.k>s.node.k+2){D.passed.add(s.node.k);if(D.anchor.k<s.node.k)D.anchor={k:s.node.k,soc:s.depart};}
+  posMk.setLatLng([lat,lon]);if(D.follow)map.setView([lat,lon],Math.max(map.getZoom(),12),{animate:true});
+  $('dvGps').textContent=n.off<1.5?`GPS ±${Math.round(acc||0)} m`:`Off route ${n.off.toFixed(1)} km`;$('dvGps').className='dv-gps'+(n.off<1.5?'':' bad');
+  update();
+  if(D.offCount>=3&&Date.now()-D.lastReplan>90000)replan('You left the planned route');}
+
+function update(){
+  if(!D||!TRIP)return;const {S,prof,P,car,o}=TRIP,now=Date.now();
+  const soc=socNow(),ups=upcoming(),nx=ups[0];
+  const tk=nx?nx.node.k:S.length-1,det=nx?nx.node.dE/2/car.kwh*100:0;
+  const arr=soc-rawDrop(D.k,tk)*D.factor-det,min=nx?o.socChg:o.socEnd;
+  const dist=Math.max(0,S[tk].km-S[D.k].km)+(nx?nx.node.off:0);
+  const eta=new Date(now+Math.max(0,prof.T[tk]-prof.T[D.k])*3600e3);
+  $('dvNextLbl').textContent=nx?(nx.node.site.tesla?'Next charge · Supercharger':'Next charge'):'Destination';
+  $('dvNext').textContent=nx?nx.node.site.name:(places.to?places.to.label:'Destination');
+  $('dvNextSub').textContent=nx?`${nx.node.site.op} · ${Math.round(nx.node.kw)} kW · charge to ${Math.round(nx.depart)}% (~${Math.round(nx.mins)} min)`:'No more charging needed';
+  $('dvDist').textContent=dist<10?dist.toFixed(1)+' km':Math.round(dist)+' km';
+  $('dvEta').textContent=fmtClock(eta);
+  $('dvArr').textContent=Math.round(arr)+'%';$('dvArr').className=arr<min?'bad':arr<min+5?'warn':'good';
+  $('dvSoc').textContent=Math.round(soc)+'%';
+  // destination ETA incl. remaining planned charging
+  const chg=ups.reduce((a,s)=>a+s.mins,0);
+  $('dvDest').textContent=fmtClock(new Date(now+(Math.max(0,prof.T[S.length-1]-prof.T[D.k])+chg/60)*3600e3));
+  $('dvDestLbl').textContent=`arrive ${places.to?places.to.label.split(',')[0]:'destination'} · ~${Math.round(P.endSoc)}%`;
+  $('dvFactor').textContent=D.factor===1?'':`Using ${Math.round(D.factor*100)}% of predicted energy`;
+  $('dvList').innerHTML=ups.slice(1).map(s=>`<li><b>${esc(s.node.site.name)}</b><span>${Math.round(S[s.node.k].km-S[D.k].km)} km · ${Math.round(s.arrive)}% → ${Math.round(s.depart)}%</span></li>`).join('');
+  if(arr<min-3&&Date.now()-D.lastReplan>300000)replan('Battery is running lower than planned');}
+
+function showAlert(html,ms){$('dvAlert').innerHTML=html;$('dvAlert').hidden=false;clearTimeout(D.alertT);if(ms)D.alertT=setTimeout(()=>{if(D)$('dvAlert').hidden=true;},ms);}
+
+async function replan(reason){
+  if(!D||D.busy)return;D.busy=true;D.lastReplan=Date.now();
+  showAlert(`<span class="spin"></span> ${esc(reason)}. Re-planning…`);
+  try{
+    const here=D.pos?{lat:D.pos.lat,lon:D.pos.lon,label:'Current location'}:{lat:TRIP.S[D.k].lat,lon:TRIP.S[D.k].lon,label:'Current location'};
+    const via=TRIP.via&&TRIP.viaK>D.k+2?TRIP.via:null;
+    const soc0=Math.max(1,Math.round(socNow()));
+    const adj=(TRIP.o.adj||1)*D.factor;
+    const r=await computeTrip({from:here,via,to:places.to,soc0,adj,exclude:D.exclude});
+    if(!D)return;
+    if(!r.P.ok){showAlert(`${esc(reason)}. No charging plan works from here: ${esc(gapReport(r.S,r.prof,r.x.cands,r.car,r.o))}`,0);return;}
+    TRIP=r;D.k=0;D.anchor={k:0,soc:soc0};D.factor=1;D.passed=new Set();D.offCount=0;
+    drawRoute(r.S,r.P);if(posMk)posMk.addTo(map);render(r.S,r.prof,r.P,r.car,r.o,r.x);
+    if(D.follow&&D.pos)map.setView([D.pos.lat,D.pos.lon],Math.max(map.getZoom(),12));
+    const nx=r.P.stops[0];showAlert(`Re-planned. ${nx?'Next charge: '+esc(nx.node.site.name):'No charging needed to reach your destination.'}`,12000);update();
+  }catch(e){if(D)showAlert('Re-plan failed: '+esc(e.message||e),10000);}
+  finally{if(D)D.busy=false;}}
+
+// Charger watch: recheck EVRoam status of the stops still ahead
+async function checkChargers(){
+  if(!D||!TRIP)return;
+  const ids=upcoming().map(s=>s.node.site).filter(x=>!x.tesla&&typeof x.id==='number').map(x=>x.id);if(!ids.length)return;
+  try{const u=CFG.evroam+'?'+new URLSearchParams({where:`OBJECTID IN (${ids.join(',')})`,outFields:'OBJECTID,name,operator,address,latitude,longitude,connectorsList',returnGeometry:'false',f:'json'});
+    const j=await getJSON(u);if(!D)return;
+    const bad=[];for(const f of j.features||[]){const st=parseSite(f.attributes);if(!st.dc[TRIP.car.conn]){bad.push(st.name);D.exclude.add(st.id);}}
+    const t=new Date();$('dvWatch').textContent=`Chargers checked ${fmtClock(t)}`;
+    if(bad.length)replan(`${bad.join(', ')} now reports offline`);
+  }catch(e){$('dvWatch').textContent='Charger check failed, will retry';}}
+
+// battery pad
+$('dvSet').onclick=()=>{$('dvPadIn').value=Math.round(socNow());$('dvPad').hidden=false;$('dvPadIn').focus();$('dvPadIn').select();};
+$('dvPadCancel').onclick=()=>$('dvPad').hidden=true;
+$('dvPad').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{$('dvPadIn').value=Math.max(0,Math.min(100,(+$('dvPadIn').value||0)+ +b.dataset.d));});
+$('dvPadForm').onsubmit=e=>{e.preventDefault();const v=parseFloat($('dvPadIn').value);if(!isFinite(v)||!D)return;
+  const a=D.anchor,pred=socNow(),raw=rawDrop(a.k,Math.max(a.k,D.k));
+  if(v<=pred+5&&raw>3){const f=Math.min(1.6,Math.max(.6,(a.soc-v)/raw));D.factor=raw>8?f:(D.factor+f)/2;}
+  D.anchor={k:D.k,soc:v};$('dvPad').hidden=true;update();};
+$('dvExit').onclick=stopDrive;
+$('dvReplan').onclick=()=>replan('Manual re-plan');
+$('dvFollow').onclick=()=>setFollow(!D.follow);
 }
 </script>
 </body>
