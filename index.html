@@ -102,6 +102,8 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:36px;di
         <div><label for="socChg">Arrive at chargers % (min)</label><input id="socChg" type="number" min="0" max="50" value="10"></div>
         <div><label for="socMax">Charge up to % (max)</label><input id="socMax" type="number" min="50" max="100" value="80"></div>
       </div>
+      <label for="sc">Tesla Superchargers</label>
+      <select id="sc"><option value="prefer">Prefer Superchargers</option><option value="allow">Use when best</option><option value="avoid">Don't use</option></select>
       <details style="margin-top:8px"><summary>Vehicle specs &amp; conditions</summary>
         <div class="row">
           <div><label for="cap">Usable battery kWh</label><input id="cap" type="number" step="0.1"></div>
@@ -128,7 +130,8 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:36px;di
         <label><input type="checkbox" id="lyAC"> AC destination</label>
         <label><input type="checkbox" id="lyAll"> Incompatible plugs</label>
       </div>
-      <p class="note" style="margin-bottom:0">Charger data: NZTA EVRoam (live operator feed). Routing: OSRM / OpenStreetMap. Elevation and weather: Open-Meteo. <button class="sm" id="refresh">Refresh chargers</button></p>
+      <p class="note"><span style="color:#0b4ea2">●</span> Fast DC &nbsp;<span style="color:#e31937">●</span> Tesla Supercharger &nbsp;<span style="color:#7a4fc1">●</span> AC &nbsp;<span style="color:#d62f2f">○</span> Offline</p>
+      <p class="note" style="margin-bottom:0">Charger data: NZTA EVRoam (live operator feed) and supercharge.info (Tesla). Routing: OSRM / OpenStreetMap. Elevation and weather: Open-Meteo. <button class="sm" id="refresh">Refresh chargers</button></p>
     </div>
   </div>
 </div>
@@ -190,7 +193,7 @@ const CARS=[
  ['GWM Ora 63',59,165,80,'CCS2','lfp',1550],
  ['Renault Zoe ZE50',52,165,50,'CCS2','nmc',1500],
  ['Custom',60,160,100,'CCS2','nmc',1800]
-].map(a=>({name:a[0],kwh:a[1],wh:a[2],dckw:a[3],conn:a[4],curve:a[5],kg:a[6]}));
+].map(a=>({name:a[0],kwh:a[1],wh:a[2],dckw:a[3],conn:a[4],curve:a[5],kg:a[6],tesla:a[0].startsWith('Tesla')}));
 
 const R=6371;
 function hav(a,b,c,d){const t=Math.PI/180,x=(c-a)*t,y=(d-b)*t,h=Math.sin(x/2)**2+Math.cos(a*t)*Math.cos(c*t)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
@@ -227,6 +230,15 @@ function parseSite(a){
   const maxDC=Math.max(0,...Object.values(dcAny));
   return{id:a.OBJECTID,name:a.name||'Charger',op:a.operator||'',addr:a.address||'',lat:+a.latitude,lon:+a.longitude,
     cons,dc,dcAny,acMax,maxDC,isDC:maxDC>0,h24:a.is24Hours,cost:a.hasChargingCost,park:a.hasCarparkCost,limit:a.maxTimeLimit};}
+
+// supercharge.info record -> site
+function parseTesla(x){const kw=x.powerKilowatt||150,n=x.stallCount||0;
+  return{id:'sc'+x.id,name:'Tesla Supercharger '+String(x.name||'').replace(/,\s*(NZ|New Zealand)\s*(\(SC\))?$/i,''),op:'Tesla',
+    addr:[x.address?.street,x.address?.city].filter(Boolean).join(', '),lat:+x.gps.latitude,lon:+x.gps.longitude,
+    cons:[{current:'DC',kw,type:'Supercharger (CCS2)',status:'Operative',count:n,ok:true,std:'CCS2'}],
+    dc:{CCS2:kw},dcAny:{CCS2:kw},acMax:0,maxDC:kw,isDC:true,tesla:true,otherEVs:!!x.otherEVs,stalls:n};}
+function siteUsable(st,car,o){
+  if(!st.tesla)return true;if(o&&o.sc==='avoid')return false;return car.tesla||st.otherEVs;}
 
 // ---- Route model ----
 // steps: [{coords:[[lon,lat],...], distance(m), duration(s), mode}]
@@ -271,29 +283,30 @@ function chargeMinutes(car,siteKW,s,t){
   return h*60;}
 
 // Attach candidate chargers to route samples
-function candidates(S,sites,car,corrKm){
+function candidates(S,sites,car,corrKm,o){
   const minLat=Math.min(...S.map(p=>p.lat))-.2,maxLat=Math.max(...S.map(p=>p.lat))+.2;
   const minLon=Math.min(...S.map(p=>p.lon))-.25,maxLon=Math.max(...S.map(p=>p.lon))+.25;
   const out=[];
   for(const st of sites){
-    const kw=st.dc[car.conn];if(!kw)continue;
+    const kw=st.dc[car.conn];if(!kw||!siteUsable(st,car,o))continue;
     if(st.lat<minLat||st.lat>maxLat||st.lon<minLon||st.lon>maxLon)continue;
     let best=1e9,bk=0;
     for(let k=0;k<S.length;k++){const d=hav(st.lat,st.lon,S[k].lat,S[k].lon);if(d<best){best=d;bk=k;}}
     if(best<=corrKm&&!S[bk].ferry)out.push({site:st,k:bk,off:best,kw});}
   out.sort((a,b)=>a.k-b.k||b.kw-a.kw);
   // keep the best charger per 3 km of route (most power, then least detour) to bound the search
+  const pref=c=>(o&&o.sc==='prefer'&&c.site.tesla?1e4:0)+Math.min(c.kw,car.dckw)-c.off*8;
   const cell={};for(const c of out){const key=Math.floor(S[c.k].km/3),b=cell[key];
-    if(!b||c.kw>b.kw*1.15||(c.kw>=b.kw/1.15&&c.off<b.off))cell[key]=c;}
+    if(!b||pref(c)>pref(b))cell[key]=c;}
   return Object.values(cell).sort((a,b)=>a.k-b.k);}
 
 // Multi-state DP over chargers sorted along route
 function plan(S,prof,cands,car,o){
   const cap=car.kwh,{E,T}=prof,last=S.length-1;
   const nodes=[{k:0,start:true,off:0},...cands,{k:last,end:true,off:0}];
-  for(const n of nodes){n.dKm=n.off*2*1.3;n.dE=n.dKm*car.wh*prof.tf/1000;n.dT=n.dKm/45;}
+  for(const n of nodes){n.dKm=n.off*2*1.3;n.dE=n.dKm*car.wh*prof.tf/1000;n.dT=n.dKm/45;n.pen=(o.sc==='prefer'&&n.site&&!n.site.tesla)?.25:0;}
   const best=nodes.map(()=>[]);
-  best[0].push({soc:o.soc0,time:0,prev:null});
+  best[0].push({soc:o.soc0,time:0,real:0,prev:null});
   const prune=arr=>{arr.sort((a,b)=>b.soc-a.soc||a.time-b.time);const r=[];let bt=1e18;for(const s of arr){if(s.time<bt-1e-9){r.push(s);bt=s.time;}}return r.slice(0,20);};
   for(let i=0;i<nodes.length-1;i++){
     const ni=nodes[i];best[i]=prune(best[i]);if(!best[i].length)continue;
@@ -319,14 +332,14 @@ function plan(S,prof,cands,car,o){
         for(const L of legs){
           if(L.tNeed>t+1e-6)continue;
           const arr=t-L.use/cap*100;
-          const time=st.time+cm/60+L.drive;
-          best[L.j].push({soc:arr,time,prev:{i,st,t,cm}});}}}
+          const time=st.time+cm/60+L.drive+(ni.start?0:ni.pen),real=st.real+cm/60+L.drive;
+          best[L.j].push({soc:arr,time,real,prev:{i,st,t,cm}});}}}
   }
   const fin=best[nodes.length-1];if(!fin.length)return{ok:false,nodes,best};
   let f=fin.reduce((a,b)=>a.time<b.time?a:b);
   const stops=[];let cur=f,j=nodes.length-1;
   while(cur.prev){const p=cur.prev;stops.unshift({node:nodes[p.i],i:p.i,arrive:p.st.soc,depart:p.t,mins:p.cm,arriveNext:cur.soc,nextIdx:j});j=p.i;cur=p.st;}
-  return{ok:true,nodes,stops:stops.filter(s=>!s.node.start),totalH:f.time,endSoc:f.soc};}
+  return{ok:true,nodes,stops:stops.filter(s=>!s.node.start),totalH:f.real,endSoc:f.soc};}
 
 // Find where the route first becomes unreachable (for error messages)
 function gapReport(S,prof,cands,car,o){
@@ -368,16 +381,17 @@ const carSel=$('car');
 carSel.innerHTML=CARS.map((c,i)=>`<option value="${i}">${esc(c.name)}</option>`).join('');
 function fillCar(i){const c=CARS[i];$('cap').value=c.kwh;$('wh').value=c.wh;$('dckw').value=c.dckw;$('conn').value=c.conn;}
 const saved=store.get('opts',null);
-carSel.value=saved?.car??0;fillCar(+carSel.value);
+carSel.value=saved?.car??0;fillCar(+carSel.value);$('sc').value=saved?.sc||(CARS[+carSel.value].tesla?'prefer':'allow');
 if(saved)['soc0','socEnd','socChg','socMax','cap','wh','dckw','conn','load','spd','corr'].forEach(k=>{if(saved[k]!=null)$(k).value=saved[k];});
-carSel.onchange=()=>{fillCar(+carSel.value);drawChargers();};
+carSel.onchange=()=>{fillCar(+carSel.value);$('sc').value=CARS[+carSel.value].tesla?'prefer':'allow';drawChargers();};
+$('sc').onchange=drawChargers;
 $('conn').onchange=drawChargers;
 
-function readCar(){const base=CARS[+carSel.value];return{...base,kwh:+$('cap').value||base.kwh,wh:+$('wh').value||base.wh,dckw:+$('dckw').value||base.dckw,conn:$('conn').value};}
+function readCar(){const base=CARS[+carSel.value];return{...base,tesla:base.tesla,kwh:+$('cap').value||base.kwh,wh:+$('wh').value||base.wh,dckw:+$('dckw').value||base.dckw,conn:$('conn').value};}
 function readOpts(){const n=(k,d)=>{const v=parseFloat($(k).value);return isFinite(v)?v:d;};
-  const o={soc0:n('soc0',90),socEnd:n('socEnd',15),socChg:n('socChg',10),socMax:n('socMax',80),load:n('load',150),speedPct:n('spd',100),corr:n('corr',5),adj:1};
+  const o={sc:$('sc').value,soc0:n('soc0',90),socEnd:n('socEnd',15),socChg:n('socChg',10),socMax:n('socMax',80),load:n('load',150),speedPct:n('spd',100),corr:n('corr',5),adj:1};
   o.socMax=Math.min(100,Math.max(o.socMax,o.socChg+10));
-  store.set('opts',{car:+carSel.value,soc0:o.soc0,socEnd:o.socEnd,socChg:o.socChg,socMax:o.socMax,cap:$('cap').value,wh:$('wh').value,dckw:$('dckw').value,conn:$('conn').value,load:o.load,spd:o.speedPct,corr:o.corr});
+  store.set('opts',{sc:o.sc,car:+carSel.value,soc0:o.soc0,socEnd:o.socEnd,socChg:o.socChg,socMax:o.socMax,cap:$('cap').value,wh:$('wh').value,dckw:$('dckw').value,conn:$('conn').value,load:o.load,spd:o.speedPct,corr:o.corr});
   return o;}
 
 // ---- Geocoding ----
@@ -445,19 +459,32 @@ async function loadChargers(force){
     if(!j.exceededTransferLimit||!j.features.length)break;off+=j.features.length;}
   SITES=all.map(parseSite).filter(s=>isFinite(s.lat)&&isFinite(s.lon)&&s.lat<-30);
   store.set('sites',{t:Date.now(),s:SITES});return'live';}
+let TESLA=[];
+async function loadTesla(force){
+  const c=store.get('tesla',null);
+  if(!force&&c&&Date.now()-c.t<24*3600e3){TESLA=c.s;return;}
+  const j=await(await fetch('https://supercharge.info/service/supercharge/allSites')).json();
+  TESLA=j.filter(x=>x.address&&x.address.country==='New Zealand'&&x.status==='OPEN'&&x.gps).map(parseTesla);
+  store.set('tesla',{t:Date.now(),s:TESLA});}
+const allSites=()=>SITES.concat(TESLA);
 
 function popup(s){
   const rows=s.cons.map(c=>`<div>${c.count}× ${esc(c.current)} ${esc(c.kw)} kW ${esc(c.type)} ${c.ok?'':'<span class="tag w">'+esc(c.status||'offline')+'</span>'}</div>`).join('');
+  if(s.tesla)return`<div class="chg-pop"><b>${esc(s.name)}</b><br>${esc(s.stalls)} stalls · up to ${esc(s.maxDC)} kW<br><span class="note">${esc(s.addr)}</span><br>
+    ${s.otherEVs?'<span class="tag">Open to all EVs (Tesla app)</span>':'<span class="tag w">Tesla only</span>'}<br>
+    <a href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}" target="_blank" rel="noopener">Navigate</a></div>`;
   return`<div class="chg-pop"><b>${esc(s.name)}</b><br>${esc(s.op)}<br><span class="note">${esc(s.addr)}</span>${rows}
   <div style="margin-top:4px">${s.h24==='true'||s.h24==='Yes'?'<span class="tag">24/7</span>':''}${s.cost==='false'||s.cost==='No'?'<span class="tag">Free</span>':''}${s.limit&&s.limit!=='None'?'<span class="tag">Limit '+esc(s.limit)+'</span>':''}</div>
   <a href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}" target="_blank" rel="noopener">Navigate</a></div>`;}
 function drawChargers(){
   Object.values(layer).forEach(g=>g.clearLayers());
-  const conn=$('conn').value;
-  for(const s of SITES){
+  const conn=$('conn').value,car=readCar(),o={sc:$('sc').value};
+  for(const s of allSites()){
     const kw=s.dc[conn],anyDC=s.isDC,down=anyDC&&!Object.keys(s.dc).length;
     let g,opt;
-    if(kw){g=layer.dc;opt={radius:kw>=100?8:kw>=50?6:5,color:'#fff',weight:1.5,fillColor:'#0b4ea2',fillOpacity:.95};}
+    if(s.tesla){if(kw&&siteUsable(s,car,o)){g=layer.dc;opt={radius:8,color:'#fff',weight:1.5,fillColor:'#e31937',fillOpacity:.95};}
+      else{g=layer.other;opt={radius:6,color:'#fff',weight:1,fillColor:'#e31937',fillOpacity:.35};}}
+    else if(kw){g=layer.dc;opt={radius:kw>=100?8:kw>=50?6:5,color:'#fff',weight:1.5,fillColor:'#0b4ea2',fillOpacity:.95};}
     else if(anyDC&&!down&&!s.dcAny[conn]){g=layer.other;opt={radius:5,color:'#fff',weight:1,fillColor:'#8a96a8',fillOpacity:.8};}
     else if(down&&s.dcAny[conn]){g=layer.dc;opt={radius:6,color:'#d62f2f',weight:2,fillColor:'#fff',fillOpacity:.9};}
     else if(!anyDC){g=layer.ac;opt={radius:3.5,color:'#fff',weight:.8,fillColor:'#7a4fc1',fillOpacity:.85};}
@@ -469,7 +496,8 @@ $('lyAll').onchange=e=>e.target.checked?layer.other.addTo(map):map.removeLayer(l
 async function initChargers(force){
   $('status').textContent='Loading chargers…';
   try{const src=await loadChargers(force);drawChargers();
-    const dc=SITES.filter(s=>s.isDC).length;$('status').textContent=`${dc} fast sites · ${SITES.length} total${src==='cached'?' (cached)':''}`;}
+    const dc=SITES.filter(s=>s.isDC).length;const st=()=>$('status').textContent=`${dc} fast sites${TESLA.length?' + '+TESLA.length+' Superchargers':''}${src==='cached'?' (cached)':''}`;st();
+    loadTesla(force).then(()=>{drawChargers();st();}).catch(()=>{});}
   catch(e){$('status').textContent='Charger feed unavailable';
     const sandboxed=location.protocol==='file:'||window.origin==='null'||window.self!==window.top;
     $('msg').innerHTML=`<div class="err">Couldn't load EVRoam chargers: ${esc(e.message)}.${sandboxed?'<br><br>This page looks like it is running inside a preview or as a local file, which blocks live data. Open it from a web server (any http/https host) instead.':''} <button class="sm" id="retry">Retry</button></div>`;
@@ -516,7 +544,7 @@ async function run(){
     say('Finding charge stops…');
     await new Promise(r=>setTimeout(r,20));
     const prof=energyProfile(S,car,o);
-    const cands=candidates(S,SITES,car,o.corr);
+    const cands=candidates(S,allSites(),car,o.corr,o);
     const P=plan(S,prof,cands,car,o);
     drawRoute(S,P);
     render(S,prof,P,car,o,{elevOk,temp,tempAuto,tot,cands});
@@ -547,7 +575,7 @@ function render(S,prof,P,car,o,x){
     const n=s.node,driveH=prof.T[n.k]-prof.T[prevK]+n.dT/2;clock=new Date(clock.getTime()+driveH*3600e3);
     const arr=new Date(clock);clock=new Date(clock.getTime()+s.mins*60e3);
     rows+=`<li><div class="pin">${i+1}</div><div><div class="t">${esc(n.site.name)}</div>
-      <div class="m">${esc(n.site.op)} · ${Math.round(n.kw)} kW ${esc(car.conn)} · ${Math.round(S[n.k].km)} km${n.off>.5?` · ${n.off.toFixed(1)} km off route`:''}</div>
+      <div class="m">${n.site.tesla?'<span class="tag" style="background:#e31937;color:#fff">Supercharger</span>'+(car.tesla?'':'<span class="tag">Tesla app</span>'):''}${esc(n.site.op)} · ${Math.round(n.kw)} kW ${esc(car.conn)} · ${Math.round(S[n.k].km)} km${n.off>.5?` · ${n.off.toFixed(1)} km off route`:''}</div>
       <div class="m">Arrive ${fmtClock(arr)} · charge ${Math.round(s.mins)} min · leave ${fmtClock(clock)}</div></div>
       <div class="r"><span class="soc">${Math.round(s.arrive)}%</span> → <span class="soc">${Math.round(s.depart)}%</span></div></li>`;
     prevK=n.k;prevSoc=s.depart;});
