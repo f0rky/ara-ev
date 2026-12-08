@@ -593,7 +593,7 @@ const saved=store.get('opts',null);
 carSel.value=saved?.car??CARS.findIndex(c=>c.mine);fillCar(+carSel.value);$('sc').value=saved?.sc||(CARS[+carSel.value].tesla?'prefer':'allow');
 if(saved?.stopPref)$('stopPref').value=saved.stopPref;
 if(saved?.after){$('after').value=saved.after;if(saved.afterKw)$('afterKw').value=saved.afterKw;if(saved.afterKm!=null)$('afterKm').value=saved.afterKm;}
-const syncAfter=()=>{const v=$('after').value;$('afterKwBox').hidden=v!=='charge';$('afterKmBox').hidden=v!=='next';};
+const syncAfter=()=>{const v=$('after').value;$('afterKwBox').hidden=v!=='charge';$('afterKmBox').hidden=v!=='next';$('after').parentNode.style.gridColumn=v==='return'?'1 / -1':'';};
 $('after').onchange=syncAfter;syncAfter();
 if(saved)['soc0','socEnd','socChg','socMax','cap','wh','dckw','conn','load','spd','corr'].forEach(k=>{if(saved[k]!=null)$(k).value=saved[k];});
 carSel.onchange=()=>{fillCar(+carSel.value);$('sc').value=CARS[+carSel.value].tesla?'prefer':'allow';drawChargers();};
