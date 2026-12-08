@@ -740,14 +740,14 @@ function setPlace(f,p){places[f]=p;$(f).value=p?p.label:'';store.set('places',pl
 
 // ---- Garage: your own vehicles (stable ids from 1000 up, built on a model template) ----
 const GBASE=1000;
-function loadGarage(){let g=store.get('garage',null);
-  if(!g){g=[];let n=0;CARS.forEach((c,i)=>{if(c&&c.mine)g.push({idx:GBASE+n++,name:c.name,plate:'',base:i});});store.set('garage',g);
+function loadGarage(){let g=store.get('myCars',null);
+  if(!g){g=[];let n=0;CARS.forEach((c,i)=>{if(c&&c.mine)g.push({idx:GBASE+n++,name:c.name,plate:'',base:i});});store.set('myCars',g);
     const o=store.get('opts',null);if(o&&o.car!=null){const m=g.find(x=>x.base===o.car);if(m){o.car=m.idx;store.set('opts',o);}}}
   return g;}
-function applyGarage(){CARS.forEach((c,i)=>{if(c&&i<GBASE)c.mine=false;});for(let i=CARS.length-1;i>=GBASE;i--)delete CARS[i];
-  for(const v of loadGarage()){const b=CARS[v.base]||CARS[0];CARS[v.idx]={...b,name:v.name,mine:true,plate:v.plate||'',info:v.info||null,tesla:/Tesla/.test(b.name)};}}
+function applyGarage(){const g=loadGarage();CARS.forEach((c,i)=>{if(c&&i<GBASE)c.mine=false;});for(let i=CARS.length-1;i>=GBASE;i--)delete CARS[i];
+  for(const v of g){const b=CARS[v.base]||CARS[0];CARS[v.idx]={...b,name:v.name,mine:true,plate:v.plate||'',info:v.info||null,tesla:/Tesla/.test(b.name)};}}
 applyGarage();
-const firstMine=()=>{const g=store.get('garage',[]);return g.length?g[0].idx:0;};
+const firstMine=()=>{const g=store.get('myCars',[]);return g.length?g[0].idx:0;};
 // ---- Vehicles ----
 const carSel=$('car');
 const opt=(c,i)=>`<option value="${i}">${esc(c.name)}</option>`;
@@ -914,7 +914,7 @@ syncStyle();
 // ---- Garage UI ----
 function syncForCar(){const c=CARS[+carSel.value];const t=c?`for ${short(c)}`:'';$('forCar').textContent=t;$('forCar2').textContent=t;}
 function baseOptions(sel){return CARS.map((c,i)=>c&&i<GBASE&&c.name!=='Custom'?`<option value="${i}"${i===sel?' selected':''}>${esc(c.name)}</option>`:'').join('');}
-function renderGarage(){const g=store.get('garage',[]);
+function renderGarage(){const g=store.get('myCars',[]);
   $('garage').innerHTML=g.map((v,k)=>`<div class="gv${String(v.idx)===carSel.value?' on':''}">
     <button type="button" class="gv-main" data-use="${v.idx}"><b>${esc(v.name)}</b><span>${v.plate?`<em class="plate">${esc(v.plate)}</em>`:''}${esc(CARS[v.base]?'Specs: '+CARS[v.base].name:'')}</span></button>
     <button type="button" class="gv-ed" data-ed="${k}">Edit</button>
@@ -926,13 +926,13 @@ function renderGarage(){const g=store.get('garage',[]);
     </div></div>`).join('')||'<p class="note" style="margin:0">No vehicles yet. Add one by number plate below.</p>';
   $('garage').querySelectorAll('[data-use]').forEach(b=>b.onclick=()=>{carSel.value=b.dataset.use;carSel.onchange();});
   $('garage').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>{const f=$('gf'+b.dataset.ed);f.hidden=!f.hidden;b.textContent=f.hidden?'Edit':'Close';});
-  $('garage').querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>{const k=+b.dataset.save,g=store.get('garage',[]),v=g[k];if(!v)return;
-    const nb=+$('gb'+k).value,baseChanged=nb!==v.base;v.name=$('gn'+k).value.trim()||v.name;v.plate=$('gp'+k).value.trim().toUpperCase();v.base=nb;store.set('garage',g);
+  $('garage').querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>{const k=+b.dataset.save,g=store.get('myCars',[]),v=g[k];if(!v)return;
+    const nb=+$('gb'+k).value,baseChanged=nb!==v.base;v.name=$('gn'+k).value.trim()||v.name;v.plate=$('gp'+k).value.trim().toUpperCase();v.base=nb;store.set('myCars',g);
     if(baseChanged){const p=store.get('prof',{});if(p[v.idx])['cap','wh','dckw','conn'].forEach(f=>delete p[v.idx][f]);store.set('prof',p);}
     refreshGarage();if(String(v.idx)===carSel.value){if(baseChanged){fillCar(v.idx);saveProfile();}syncChips();syncForCar();autoPlan();}});
-  $('garage').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const k=+b.dataset.del,g=store.get('garage',[]),v=g[k];if(!v)return;
+  $('garage').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const k=+b.dataset.del,g=store.get('myCars',[]),v=g[k];if(!v)return;
     if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to remove';return;}
-    g.splice(k,1);store.set('garage',g);const wasCur=String(v.idx)===carSel.value;refreshGarage();
+    g.splice(k,1);store.set('myCars',g);const wasCur=String(v.idx)===carSel.value;refreshGarage();
     if(wasCur){carSel.value=firstMine()||0;carSel.onchange();}});}
 function refreshGarage(){applyGarage();renderCarSelect();renderCarBtns();renderGarage();}
 renderGarage();syncForCar();
@@ -955,8 +955,8 @@ function matchModel(v){const t=[v.make,v.model,v.submodel].join(' ').toUpperCase
     for(const tk of n.split(/\s+/).slice(1)){if(!tk)continue;if(/^\d+(\.\d+)?$/.test(tk)){if(new RegExp('\\b'+tk.split('.')[0]).test(t))sc+=2;}else if(tk.length>1&&new RegExp('\\b'+tk.replace('.','\\.')+'\\b').test(t))sc+=2;}
     if(sc>bs){bs=sc;best=i;}});
   return bs>=5?best:-1;}
-function addToGarage(entry){const g=store.get('garage',[]);const idx=Math.max(GBASE-1,...g.map(x=>x.idx),...Object.keys(CARS).map(Number).filter(n=>n>=GBASE))+1;
-  g.push({idx,...entry});store.set('garage',g);refreshGarage();carSel.value=idx;carSel.onchange();return idx;}
+function addToGarage(entry){const g=store.get('myCars',[]);const idx=Math.max(GBASE-1,...g.map(x=>x.idx),...Object.keys(CARS).map(Number).filter(n=>n>=GBASE))+1;
+  g.push({idx,...entry});store.set('myCars',g);refreshGarage();carSel.value=idx;carSel.onchange();return idx;}
 $('plateForm').onsubmit=async e=>{e.preventDefault();const plate=$('plateIn').value.replace(/\s+/g,'').toUpperCase();const box=$('plateMsg');
   if(!/^[A-Z0-9]{1,8}$/.test(plate)){box.innerHTML='<div class="err">Enter a number plate (letters and numbers only).</div>';return;}
   if(!store.get('cjKey','')){$('cjBox').open=true;
