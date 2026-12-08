@@ -889,7 +889,7 @@ function goalHtml(o,P,car,arr){const g=o.goal;if(!g)return'';
   if(g.mode==='charge'){const kw=o.afterKw*.9,full=new Date(arr.getTime()+(100-P.endSoc)/100*car.kwh/kw*3600e3),to80=P.endSoc<80?new Date(arr.getTime()+(80-P.endSoc)/100*car.kwh/kw*3600e3):null;
     return`<div class="goal">Plugged in at ${o.afterKw} kW: ${to80?`80% by ${fmtClock(to80)}, `:''}full by ${fmtClock(full)}${(full-arr)>14*36e5?' (more than one night)':''}.</div>`;}
   if(g.mode==='next')return`<div class="goal">Arriving with ${Math.round(P.endSoc)}% covers the next ${Math.round(g.km)} km plus your ${Math.round(readOpts().socEnd)}% buffer.${g.over?' <b>That needs more than a full battery, so plan a charge there.</b>':''}</div>`;
-  if(g.mode==='return'){if(g.partial)return`<div class="goal">The whole way back needs more than a full battery. Arriving with ${Math.round(P.endSoc)}% gets you back to ${esc(g.partial.name)} (${g.partial.km} km) to charge on the way home.</div>`;
+  if(g.mode==='return'){if(g.partial)return g.partial.km<15?`<div class="goal">Too far to get back without charging. The nearest fast charger is ${esc(g.partial.name)}, ${g.partial.km} km away, so top up there before you head home.</div>`:`<div class="goal">The whole way back needs more than a full battery. Arriving with ${Math.round(P.endSoc)}% gets you back to ${esc(g.partial.name)} (${g.partial.km} km) to charge on the way home.</div>`;
     if(g.over)return'<div class="goal"><b>The trip back needs more than a full battery and there\'s no fast charger on the way. Plan a charge at your destination.</b></div>';
     return`<div class="goal">Arriving with ${Math.round(P.endSoc)}% gets you all the way back (${Math.round(g.km)} km) without charging.</div>`;}
   return'';}
